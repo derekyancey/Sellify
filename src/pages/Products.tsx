@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ImageOff, Plus, Trash2, Upload, Zap } from "lucide-react";
+import { useSort } from "../lib/useSort";
 import { Link } from "react-router-dom";
 import { storeSlug, useSite, useStorePath } from "../context/Site";
 import { create, list, remove, update } from "../lib/data";
@@ -36,6 +37,11 @@ export default function Products() {
   const [status, setStatus] = useState("all");
   const rows = (data ?? []).filter(p => (status === "all" || p.status === status)
     && (!q || `${p.title} ${p.subtitle ?? ""} ${p.sku ?? ""} ${p.vendor ?? ""} ${(p.tags ?? []).join(" ")} ${variantsOf(p).map(v => v.sku).join(" ")}`.toLowerCase().includes(q.toLowerCase())));
+  const sort = useSort(rows, {
+    title: p => p.title, status: p => p.status, type: p => p.productType, price: p => Math.min(...variantsOf(p).map(v => v.price)),
+    // untracked products (digital) have no stock count; they sort after tracked ones
+    inventory: p => (p.tracksInventory === false ? null : p.inventory),
+  }, { id: "products" });
 
   return (
     <>
@@ -55,8 +61,8 @@ export default function Products() {
         </div>
         {error && <ErrorBox error={error} />}
         {loading ? <Loading /> : (
-          <Table head={["", "Product", "Status", "Inventory", "Type", "Price"]} empty={!rows.length}>
-            {rows.map(p => {
+          <Table head={["", sort.th("Product", "title"), sort.th("Status", "status"), sort.th("Inventory", "inventory"), sort.th("Type", "type"), sort.th("Price", "price")]} empty={!rows.length}>
+            {sort.rows.map(p => {
               const vs = variantsOf(p);
               return (
                 <tr key={p.$id} onClick={() => setEditing({ ...p, variants: vs.map(v => ({ ...v })), images: p.images ?? (p.imageUrl ? [{ src: p.imageUrl }] : []) })} className="cursor-pointer hover:bg-zinc-50">

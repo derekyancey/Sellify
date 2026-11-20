@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSort } from "../../lib/useSort";
 import { useSite } from "../../context/Site";
 import { list, update } from "../../lib/data";
 import { useAsync } from "../../lib/useAsync";
@@ -14,6 +15,7 @@ export default function Inventory() {
   const [msg, setMsg] = useState<string | null>(null);
   const rows = useMemo(() => (data ?? []).filter(p => p.status !== "archived" && p.tracksInventory !== false && (!lowOnly || p.inventory < threshold))
     .sort((a, b) => a.inventory - b.inventory), [data, lowOnly, threshold]);
+  const sort = useSort(rows, { product: p => p.title, sku: p => p.sku, available: p => p.inventory }, { id: "inventory" });
   const changed = Object.keys(edits).filter(id => data?.find(p => p.$id === id)?.inventory !== edits[id]);
 
   const save = async () => {
@@ -37,8 +39,8 @@ export default function Inventory() {
         </div>
         {error && <ErrorBox error={error} />}
         {loading ? <Loading /> : (
-          <Table head={["Product", "SKU", "Available", "Adjust"]} empty={!rows.length}>
-            {rows.map(p => {
+          <Table head={[sort.th("Product", "product"), sort.th("SKU", "sku"), sort.th("Available", "available"), "Adjust"]} empty={!rows.length}>
+            {sort.rows.map(p => {
               const v = value(p.$id, p.inventory);
               return (
                 <tr key={p.$id} className={cx(edits[p.$id] !== undefined && edits[p.$id] !== p.inventory && "bg-amber-50/60")}>

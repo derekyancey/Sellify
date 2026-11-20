@@ -3,6 +3,7 @@ import { EyeOff, ImageOff, Plus, RefreshCw, Sparkles, Zap } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSite, useStorePath } from "../../context/Site";
 import { create, list } from "../../lib/data";
+import { useSort } from "../../lib/useSort";
 import { useAsync } from "../../lib/useAsync";
 import { FIELDS, OPS, SORTS, collectionProducts, isSmart, needsValue, salesByProduct, slug, sortOf, suggestions, syncCollections } from "../../lib/collections";
 import type { Collection, CollectionRules } from "../../lib/types";
@@ -35,6 +36,8 @@ export default function Collections() {
 
   const resync = async () => { setSyncing(true); setSyncErr(null); try { await syncCollections(s.$id); await reload(); } catch (e: any) { setSyncErr(e.message); } setSyncing(false); };
 
+  const sort = useSort(data?.cols ?? [], { title: c => c.title, products: c => (c.productIds ?? []).length, sort: c => SORTS[sortOf(c)] }, { id: "collections" });
+
   return (
     <>
       <PageHeader title="Collections" subtitle={<>Group products for your storefront. <code className="text-xs">Yancey.collection('handle')</code> returns them.</>}
@@ -46,8 +49,8 @@ export default function Collections() {
       <Card>
         {(error || syncErr) && <ErrorBox error={(error || syncErr)!} hint={syncErr && /attribute|column/i.test(syncErr) ? "The collections table is missing the new columns. Re-run appwrite/setup.py." : undefined} />}
         {loading && !data ? <Loading /> : (
-          <Table head={["", "Collection", "Products", "Conditions", "Sort"]} empty={!data!.cols.length}>
-            {data!.cols.map(c => (
+          <Table head={["", sort.th("Collection", "title"), sort.th("Products", "products"), "Conditions", sort.th("Sort", "sort")]} empty={!data!.cols.length}>
+            {sort.rows.map(c => (
               <tr key={c.$id} className="cursor-pointer hover:bg-zinc-50" onClick={() => nav(sp(`/products/collections/${c.$id}`))}>
                 <Td className="w-12">{c.imageUrl ? <img src={c.imageUrl} alt="" className="size-9 rounded-md object-cover" /> :
                   <div className="grid size-9 place-items-center rounded-md bg-zinc-100 text-zinc-400"><ImageOff className="size-4" /></div>}</Td>
