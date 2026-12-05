@@ -5,6 +5,7 @@ import { storeSlug, useSite, useStorePath } from "../context/Site";
 import { create, list, remove, update } from "../lib/data";
 import { uploadFile } from "../lib/files";
 import { useAsync } from "../lib/useAsync";
+import { loadTheme } from "../lib/themes";
 import { money } from "../lib/format";
 import { fullTitle, type Collection, type Product, type ProductImage, type Variant } from "../lib/types";
 import { isSmart, matchesRules, syncCollections } from "../lib/collections";
@@ -82,6 +83,7 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
   const [p, setP] = useState<Draft>(initial);
   const manual = collections.filter(c => !isSmart(c));
   const [inManual, setInManual] = useState<Set<string>>(() => new Set(initial.$id ? manual.filter(c => (c.productIds ?? []).includes(initial.$id!)).map(c => c.$id) : []));
+  const theme = useAsync(() => s.themeId ? loadTheme(s.themeId) : Promise.resolve(null), [s.themeId]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [handleTouched, setHandleTouched] = useState(!!initial.handle);
@@ -111,7 +113,7 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
     const data: any = {
       title: p.title.trim(), subtitle: p.subtitle?.trim() || null, description: p.description, status: p.status, vendor: p.vendor || undefined, productType: p.productType || undefined,
       tags: p.tags ?? [], seoTitle: p.seoTitle || undefined, seoDescription: p.seoDescription || undefined, handle,
-      images: imgs, imageUrl: imgs[0]?.src ?? (p.imageUrl || undefined), variants: vs, tracksInventory: tracked,
+      images: imgs, imageUrl: imgs[0]?.src ?? (p.imageUrl || undefined), variants: vs, tracksInventory: tracked, templateSuffix: p.templateSuffix ?? "",
       price: cheapest.price, compareAtPrice: cheapest.compareAtPrice ?? undefined, sku: vs[0].sku || undefined,
       inventory: tracked ? vs.reduce((t, v) => t + Math.max(0, v.inventory || 0), 0) : 0,
     };
@@ -202,6 +204,14 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
             {smartIn.map(c => <Badge key={c.$id}>{c.title}</Badge>)}</div>}
           {!manual.length && !smartIn.length && <p className="text-xs text-zinc-500">Not in any smart collection. Change its type or tags to match one.</p>}
         </div>
+      )}
+      {theme.data && (
+        <Field label="Theme template" hint={`Which ${theme.data.name} product page design this product uses.`}>
+          <Select value={p.templateSuffix ?? ""} onChange={e => set("templateSuffix", e.target.value)}>
+            {theme.data.productTemplates.map(t => <option key={t.suffix} value={t.suffix}>{t.label}</option>)}
+            {p.templateSuffix && !theme.data.productTemplates.some(t => t.suffix === p.templateSuffix) && <option value={p.templateSuffix}>{p.templateSuffix} (not in this theme: uses the default)</option>}
+          </Select>
+        </Field>
       )}
       <details className="text-sm" open={handleChanged || undefined}><summary className="cursor-pointer font-medium">Search engine listing</summary>
         <div className="mt-2 space-y-2">

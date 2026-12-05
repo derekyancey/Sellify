@@ -1,0 +1,798 @@
+{
+ "sections": [
+  {
+   "id": "hero_hUh84q",
+   "scheme": "scheme-5",
+   "type": "hero",
+   "style": {
+    "--blur-opacity": "0.75",
+    "--hero-min-height": "var(--section-height-large)",
+    "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+    "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))",
+    "--flex-direction": "column",
+    "--flex-wrap": "nowrap",
+    "--flex-wrap-mobile": "wrap",
+    "--gap": "16px",
+    "--horizontal-alignment": "center",
+    "--vertical-alignment": "flex-end",
+    "--vertical-alignment-mobile": "flex-end"
+   },
+   "media": [
+    {
+     "video": "https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/imgbc5c5173a56014b5676c076f61ac2b35/view?project=6afd3365001c9a7ecfc6",
+     "poster": "https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img3819acbe2fd8fe7ac6c53340c01ae829/view?project=6afd3365001c9a7ecfc6",
+     "desktop": true,
+     "mobile": true
+    }
+   ],
+   "overlay": {
+    "--overlay-layer": "var(--layer-flat)",
+    "--overlay-color": "#000000CF",
+    "--overlay-color--end": "rgba(0, 0, 0, 0)",
+    "--overlay-direction": "to top",
+    "kind": "gradient"
+   },
+   "href": null,
+   "content": {
+    "t": "group",
+    "style": {
+     "--flex-direction": "column",
+     "--flex-wrap": "nowrap",
+     "--flex-wrap-mobile": "wrap",
+     "--gap": "16px",
+     "--horizontal-alignment": "center",
+     "--vertical-alignment": "flex-end",
+     "--vertical-alignment-mobile": "flex-end"
+    },
+    "mobileColumn": true,
+    "children": [
+     {
+      "t": "group",
+      "style": {
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--flex-direction": "row",
+       "--flex-wrap": "nowrap",
+       "--flex-wrap-mobile": "wrap",
+       "--gap": "18px",
+       "--horizontal-alignment": "flex-start",
+       "--vertical-alignment": "last baseline",
+       "--vertical-alignment-mobile": "flex-end"
+      },
+      "children": [
+       {
+        "t": "group",
+        "style": {
+         "--border-width": "1px",
+         "--border-style": "none",
+         "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+         "--border-radius": "0px",
+         "--padding-block-start": "0px",
+         "--padding-block-end": "0px",
+         "--padding-inline-start": "0px",
+         "--padding-inline-end": "0px",
+         "--size-style-width": "100%",
+         "--size-style-height": "fit",
+         "--size-style-width-mobile": "100%",
+         "--size-style-width-mobile-min": "5rem",
+         "--flex-direction": "column",
+         "--flex-wrap": "nowrap",
+         "--flex-wrap-mobile": "wrap",
+         "--gap": "6px",
+         "--horizontal-alignment": "flex-start",
+         "--vertical-alignment": "center",
+         "--vertical-alignment-mobile": "center"
+        },
+        "children": [
+         {
+          "t": "text",
+          "cls": "h6",
+          "style": {
+           "--padding-block-start": "0px",
+           "--padding-block-end": "0px",
+           "--padding-inline-start": "0px",
+           "--padding-inline-end": "0px",
+           "--color": "var(--color-foreground)",
+           "--width": "100%",
+           "--max-width": "var(--max-width--body-normal)",
+           "--text-align": "left"
+          },
+          "html": "<p><em>UNLOCK</em></p>"
+         },
+         {
+          "t": "text",
+          "cls": "h2",
+          "style": {
+           "--padding-block-start": "0px",
+           "--padding-block-end": "0px",
+           "--padding-inline-start": "0px",
+           "--padding-inline-end": "0px",
+           "--color": "var(--color-foreground)",
+           "--width": "100%",
+           "--max-width": "var(--max-width--body-normal)",
+           "--text-align": "left"
+          },
+          "html": "<h2>COMPLETE ACCESS</h2>"
+         }
+        ],
+        "mobileColumn": true,
+        "sizes": [
+         "height-fit",
+         "width-custom"
+        ]
+       },
+       {
+        "t": "text",
+        "cls": "rte",
+        "style": {
+         "--padding-block-start": "0px",
+         "--padding-block-end": "0px",
+         "--padding-inline-start": "0px",
+         "--padding-inline-end": "0px",
+         "--width": "fit-content",
+         "--max-width": "var(--max-width--body-none)"
+        },
+        "html": "<p>The Complete Access Master Bundle includes all of our products across more than +1,500 files.</p>"
+       }
+      ],
+      "mobileColumn": true,
+      "sizes": [
+       "height-fit",
+       "width-fill"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "main",
+   "scheme": "scheme-5",
+   "type": "main-product",
+   "style": {
+    "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 24px))",
+    "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 23px))",
+    "--gap": "12px"
+   },
+   "mediaPosition": "right",
+   "split": "half",
+   "gallery": {
+    "t": "gallery",
+    "layout": "carousel",
+    "thumbnails": false,
+    "columns": 2,
+    "extend": false,
+    "style": {
+     "--padding-block-start": "0px",
+     "--padding-block-end": "0px",
+     "--padding-inline-start": "12px",
+     "--padding-inline-end": "12px",
+     "--thumbnail-width": "44px",
+     "--media-radius": "12px",
+     "--image-gap": "4px",
+     "--gallery-aspect-ratio": "1"
+    }
+   },
+   "details": [
+    {
+     "t": "group",
+     "style": {
+      "--border-width": "1px",
+      "--border-style": "none",
+      "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+      "--border-radius": "0px",
+      "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 24px))",
+      "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 24px))",
+      "--padding-inline-start": "0px",
+      "--padding-inline-end": "0px",
+      "--size-style-width": "100%",
+      "--size-style-height": "100%",
+      "--size-style-width-mobile": "100%",
+      "--size-style-width-mobile-min": "5rem",
+      "--flex-direction": "column",
+      "--flex-wrap": "nowrap",
+      "--flex-wrap-mobile": "wrap",
+      "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 28px))"
+     },
+     "children": [
+      {
+       "t": "group",
+       "style": {
+        "--border-width": "1px",
+        "--border-style": "none",
+        "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+        "--border-radius": "0px",
+        "--padding-block-start": "0px",
+        "--padding-block-end": "0px",
+        "--padding-inline-start": "0px",
+        "--padding-inline-end": "0px",
+        "--size-style-width": "100%",
+        "--size-style-height": "fit",
+        "--size-style-width-mobile": "100%",
+        "--size-style-width-mobile-min": "5rem",
+        "--flex-direction": "column",
+        "--flex-wrap": "nowrap",
+        "--flex-wrap-mobile": "wrap",
+        "--gap": "12px",
+        "--horizontal-alignment": "flex-start",
+        "--vertical-alignment": "center",
+        "--vertical-alignment-mobile": "center"
+       },
+       "children": [
+        {
+         "t": "title",
+         "cls": "h1",
+         "style": {
+          "--padding-block-start": "0px",
+          "--padding-block-end": "0px",
+          "--padding-inline-start": "0px",
+          "--padding-inline-end": "0px",
+          "--color": "var(--color-foreground-heading)",
+          "--width": "100%",
+          "--max-width": "var(--max-width--body-normal)",
+          "--text-align": "left"
+         }
+        },
+        {
+         "t": "price",
+         "style": {
+          "--color": "var(--color-foreground)",
+          "--padding-block-start": "4px",
+          "--padding-block-end": "0px",
+          "--padding-inline-start": "0px",
+          "--padding-inline-end": "0px",
+          "--width": "100%"
+         },
+         "taxNote": false
+        }
+       ],
+       "mobileColumn": true,
+       "sizes": [
+        "height-fit",
+        "width-fill"
+       ]
+      },
+      {
+       "t": "accordion",
+       "style": {
+        "--summary-font-family": "var(--font-h6--family)",
+        "--summary-font-style": "var(--font-h6--style)",
+        "--summary-font-weight": "var(--font-h6--weight)",
+        "--summary-font-size": "var(--font-h6--size)",
+        "--summary-font-line-height": "var(--font-h6--line-height)",
+        "--summary-font-case": "var(--font-h6--case)",
+        "--padding-block-start": "0px",
+        "--padding-block-end": "0px",
+        "--padding-inline-start": "0px",
+        "--padding-inline-end": "0px",
+        "--border-width": "1px",
+        "--border-style": "none",
+        "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+        "--border-radius": "0px"
+       },
+       "items": [
+        {
+         "title": "Description",
+         "open": false,
+         "children": [
+          {
+           "t": "description"
+          }
+         ]
+        }
+       ],
+       "plus": true,
+       "dividers": true
+      },
+      {
+       "t": "buy",
+       "accelerated": false
+      }
+     ],
+     "sizes": [
+      "height-fill",
+      "width-fill"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "section_LfMVXx",
+   "scheme": "scheme-5",
+   "type": "section",
+   "full": false,
+   "style": {
+    "--flex-direction": "column",
+    "--flex-wrap": "nowrap",
+    "--flex-wrap-mobile": "wrap",
+    "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 32px))",
+    "--horizontal-alignment": "flex-start",
+    "--vertical-alignment": "center",
+    "--vertical-alignment-mobile": "center",
+    "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+    "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))"
+   },
+   "content": {
+    "t": "group",
+    "style": {
+     "--flex-direction": "column",
+     "--flex-wrap": "nowrap",
+     "--flex-wrap-mobile": "wrap",
+     "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 32px))",
+     "--horizontal-alignment": "flex-start",
+     "--vertical-alignment": "center",
+     "--vertical-alignment-mobile": "center",
+     "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+     "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))"
+    },
+    "mobileColumn": true,
+    "children": [
+     {
+      "t": "image",
+      "image": "https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img6272129b92062bb8db6707e2bdb36be4/view?project=6afd3365001c9a7ecfc6",
+      "alt": "",
+      "style": {
+       "--ratio": "1.7777777777777777",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px"
+      }
+     },
+     {
+      "t": "group",
+      "style": {
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--flex-direction": "column",
+       "--flex-wrap": "nowrap",
+       "--flex-wrap-mobile": "wrap",
+       "--gap": "12px",
+       "--horizontal-alignment": "flex-start",
+       "--vertical-alignment": "center",
+       "--vertical-alignment-mobile": "center"
+      },
+      "children": [
+       {
+        "t": "text",
+        "cls": "h3",
+        "style": {
+         "--padding-block-start": "0px",
+         "--padding-block-end": "0px",
+         "--padding-inline-start": "0px",
+         "--padding-inline-end": "0px",
+         "--color": "var(--color-foreground)",
+         "--width": "fit-content",
+         "--max-width": "var(--max-width--body-normal)"
+        },
+        "html": "<h2>TEXTURES</h2>"
+       }
+      ],
+      "mobileColumn": true,
+      "sizes": [
+       "height-fit",
+       "width-custom"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "section_hD3393",
+   "scheme": "scheme-5",
+   "type": "section",
+   "full": false,
+   "style": {
+    "--flex-direction": "column",
+    "--flex-wrap": "nowrap",
+    "--flex-wrap-mobile": "wrap",
+    "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 32px))",
+    "--horizontal-alignment": "flex-start",
+    "--vertical-alignment": "center",
+    "--vertical-alignment-mobile": "center",
+    "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+    "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))"
+   },
+   "content": {
+    "t": "group",
+    "style": {
+     "--flex-direction": "column",
+     "--flex-wrap": "nowrap",
+     "--flex-wrap-mobile": "wrap",
+     "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 32px))",
+     "--horizontal-alignment": "flex-start",
+     "--vertical-alignment": "center",
+     "--vertical-alignment-mobile": "center",
+     "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+     "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))"
+    },
+    "mobileColumn": true,
+    "children": [
+     {
+      "t": "image",
+      "image": "https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img543d617cb677073223fd02c5cce8f28a/view?project=6afd3365001c9a7ecfc6",
+      "alt": "Animated cinematic titles and text presets from moonbear.shop's COSMOS collection, featuring stylish motion graphics.",
+      "style": {
+       "--ratio": "1.7777777777777777",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px"
+      }
+     },
+     {
+      "t": "group",
+      "style": {
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--flex-direction": "column",
+       "--flex-wrap": "nowrap",
+       "--flex-wrap-mobile": "wrap",
+       "--gap": "12px",
+       "--horizontal-alignment": "flex-start",
+       "--vertical-alignment": "center",
+       "--vertical-alignment-mobile": "center"
+      },
+      "children": [
+       {
+        "t": "text",
+        "cls": "h3",
+        "style": {
+         "--padding-block-start": "0px",
+         "--padding-block-end": "0px",
+         "--padding-inline-start": "0px",
+         "--padding-inline-end": "0px",
+         "--color": "var(--color-foreground)",
+         "--width": "fit-content",
+         "--max-width": "var(--max-width--body-normal)"
+        },
+        "html": "<h2>TITLES</h2>"
+       }
+      ],
+      "mobileColumn": true,
+      "sizes": [
+       "height-fit",
+       "width-custom"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "section_YpPmLm",
+   "scheme": "scheme-5",
+   "type": "section",
+   "full": false,
+   "style": {
+    "--flex-direction": "column",
+    "--flex-wrap": "nowrap",
+    "--flex-wrap-mobile": "wrap",
+    "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 32px))",
+    "--horizontal-alignment": "flex-start",
+    "--vertical-alignment": "center",
+    "--vertical-alignment-mobile": "center",
+    "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+    "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))"
+   },
+   "content": {
+    "t": "group",
+    "style": {
+     "--flex-direction": "column",
+     "--flex-wrap": "nowrap",
+     "--flex-wrap-mobile": "wrap",
+     "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 32px))",
+     "--horizontal-alignment": "flex-start",
+     "--vertical-alignment": "center",
+     "--vertical-alignment-mobile": "center",
+     "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+     "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))"
+    },
+    "mobileColumn": true,
+    "children": [
+     {
+      "t": "image",
+      "image": "https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img549da79d66293de260f75a5e93a918d4/view?project=6afd3365001c9a7ecfc6",
+      "alt": "",
+      "style": {
+       "--ratio": "1.7777777777777777",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px"
+      }
+     },
+     {
+      "t": "group",
+      "style": {
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--flex-direction": "column",
+       "--flex-wrap": "nowrap",
+       "--flex-wrap-mobile": "wrap",
+       "--gap": "12px",
+       "--horizontal-alignment": "flex-start",
+       "--vertical-alignment": "center",
+       "--vertical-alignment-mobile": "center"
+      },
+      "children": [
+       {
+        "t": "text",
+        "cls": "h3",
+        "style": {
+         "--padding-block-start": "0px",
+         "--padding-block-end": "0px",
+         "--padding-inline-start": "0px",
+         "--padding-inline-end": "0px",
+         "--color": "var(--color-foreground)",
+         "--width": "fit-content",
+         "--max-width": "var(--max-width--body-normal)"
+        },
+        "html": "<h2>LUTS + COLOR PRESETS</h2>"
+       }
+      ],
+      "mobileColumn": true,
+      "sizes": [
+       "height-fit",
+       "width-custom"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "blocks_xUhmnz",
+   "scheme": "scheme-5",
+   "type": "section",
+   "full": false,
+   "style": {
+    "--flex-direction": "column",
+    "--flex-wrap": "nowrap",
+    "--flex-wrap-mobile": "wrap",
+    "--gap": "12px",
+    "--horizontal-alignment": "center",
+    "--vertical-alignment": "center",
+    "--vertical-alignment-mobile": "center",
+    "--padding-block-start": "0px",
+    "--padding-block-end": "0px"
+   },
+   "content": {
+    "t": "group",
+    "style": {
+     "--flex-direction": "column",
+     "--flex-wrap": "nowrap",
+     "--flex-wrap-mobile": "wrap",
+     "--gap": "12px",
+     "--horizontal-alignment": "center",
+     "--vertical-alignment": "center",
+     "--vertical-alignment-mobile": "center",
+     "--padding-block-start": "0px",
+     "--padding-block-end": "0px"
+    },
+    "mobileColumn": true,
+    "children": [
+     {
+      "t": "html",
+      "html": "<div class=\"ai-image-gallery-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<div class=\"ai-image-gallery__container-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<h2 class=\"ai-image-gallery__title-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">INCLUDED IN THE BUNDLE + MORE</h2>\n<div class=\"ai-image-gallery__grid-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img0d0ac4fb86d0d56d6db77dc639fe7830/view?project=6afd3365001c9a7ecfc6\" width=\"1080\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"Moonbear.shop best sellers bundle featuring a colorful portal-themed cover with vibrant, eye-catching artwork.\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1200\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/imgfaef26ecec32ec87b47901d5177afccb/view?project=6afd3365001c9a7ecfc6\" width=\"1200\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"Star effect filter for cameras, DREAM-ER 2 by moonbear.shop, showing the filter's star-shaped light pattern.\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1200\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img7a45e182b356b6e6c5e70f2767e76d0c/view?project=6afd3365001c9a7ecfc6\" width=\"1200\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img510dd3f6e664ffbbc509c9ec5379a81b/view?project=6afd3365001c9a7ecfc6\" width=\"1080\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"945\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img33560cef96e6bdebca6879667546f46c/view?project=6afd3365001c9a7ecfc6\" width=\"1680\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"COSMOS cinematic titles and text presets cover featuring sleek, modern design for video editing by moonbear.shop.\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img0d80a67565d8151f3b70705326b347d8/view?project=6afd3365001c9a7ecfc6\" width=\"1920\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1400\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img0e66ac7782818b0b75fa8bc1a254930e/view?project=6afd3365001c9a7ecfc6\" width=\"1250\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1200\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img9677618ea55b6810cc031dc0436e6cfa/view?project=6afd3365001c9a7ecfc6\" width=\"1200\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"Cinematic gradients overlay by moonbear.shop featuring vibrant color transitions and dynamic visual effects for video editing.\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/imgb502b6670baa47b3be07f3418f9bfd10/view?project=6afd3365001c9a7ecfc6\" width=\"1920\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"CineFilm Cinematic Film LUT Pack by moonbear.shop, showcasing colorful sample images of cinematic color grading effects.\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img1451c50001b7e35597b544da189ddde9/view?project=6afd3365001c9a7ecfc6\" width=\"1920\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"Title Presets Bundle by MoonBear.shop showing a colorful cover with preset names and design elements for photo editing.\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"990\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/imgf834e93b5cb618fd481df611d64936da/view?project=6afd3365001c9a7ecfc6\" width=\"990\"/>\n</div>\n<div class=\"ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\">\n<img alt=\"\" class=\"ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql\" height=\"1200\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img4c70ffd5942ed450b85a67d0c3ae2d38/view?project=6afd3365001c9a7ecfc6\" width=\"1200\"/>\n</div>\n</div>\n</div>\n</div>",
+      "css": "\n  .ai-image-gallery-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    width: 100%;\n    padding: 40px 0;\n  }\n\n  .ai-image-gallery__container-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    max-width: 1200px;\n    margin: 0 auto;\n    padding: 0 20px;\n  }\n\n  .ai-image-gallery__grid-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    display: grid;\n    grid-template-columns: repeat(3, 1fr);\n    gap: 16px;\n    margin-top: 24px;\n  }\n\n  .ai-image-gallery__title-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    text-align: center;\n    color: #000000;\n    font-size: 32px;\n    margin: 0;\n  }\n\n  .ai-image-gallery__item-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    position: relative;\n    overflow: hidden;\n    border-radius: 8px;\n    background-color: #f4f4f4;\n    aspect-ratio: 16/9;\n  }\n\n  .ai-image-gallery__image-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    width: 100%;\n    height: 100%;\n    object-fit: cover;\n    transition: transform 0.3s ease;\n  }\n\n  .ai-image-gallery__placeholder-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    background-color: #f4f4f4;\n    position: relative;\n  }\n\n  .ai-image-gallery__placeholder-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql svg {\n    width: 60%;\n    height: 60%;\n    opacity: 0.3;\n  }\n\n  .ai-image-gallery__empty-state-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    position: absolute;\n    bottom: 10px;\n    left: 50%;\n    transform: translateX(-50%);\n    font-size: 12px;\n    color: #666;\n    text-align: center;\n    pointer-events: none;\n  }\n\n  \n\n  .ai-image-gallery__overlay-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    position: absolute;\n    top: 0;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    background: linear-gradient(\n      to bottom,\n      rgba(0, 0, 0, 0) 0%,\n      rgba(0, 0, 0, 0.4) 100%\n    );\n    opacity: 0;\n    transition: opacity 0.3s ease;\n    display: flex;\n    align-items: flex-end;\n    padding: 20px;\n  }\n\n  \n\n  .ai-image-gallery__caption-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n    color: white;\n    font-size: 14px;\n    font-weight: 500;\n  }\n\n  @media screen and (max-width: 768px) {\n    .ai-image-gallery__grid-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n      grid-template-columns: repeat(2, 1fr);\n      gap: 12.0px;\n    }\n\n    .ai-image-gallery__container-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n      padding: 0 15px;\n    }\n  }\n\n  @media screen and (max-width: 480px) {\n    .ai-image-gallery__grid-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n      grid-template-columns: repeat(1, 1fr);\n      gap: 8.0px;\n    }\n\n    .ai-image-gallery__title-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n      font-size: 25.6px;\n    }\n\n    .ai-image-gallery__container-atgxpvllruuvldgzeaaigenblockf4be74ea8rvql {\n      padding: 0 10px;\n    }\n  }\n"
+     }
+    ]
+   }
+  },
+  {
+   "id": "section_dzfYbA",
+   "scheme": "scheme-5",
+   "type": "section",
+   "full": false,
+   "style": {
+    "--flex-direction": "column",
+    "--flex-wrap": "nowrap",
+    "--flex-wrap-mobile": "wrap",
+    "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 32px))",
+    "--horizontal-alignment": "flex-start",
+    "--vertical-alignment": "center",
+    "--vertical-alignment-mobile": "center",
+    "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+    "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))"
+   },
+   "content": {
+    "t": "group",
+    "style": {
+     "--flex-direction": "column",
+     "--flex-wrap": "nowrap",
+     "--flex-wrap-mobile": "wrap",
+     "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 32px))",
+     "--horizontal-alignment": "flex-start",
+     "--vertical-alignment": "center",
+     "--vertical-alignment-mobile": "center",
+     "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 40px))",
+     "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 40px))"
+    },
+    "mobileColumn": true,
+    "children": [
+     {
+      "t": "image",
+      "image": "https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img782129f5d37c36dbd5102aaeabadcb3d/view?project=6afd3365001c9a7ecfc6",
+      "alt": "",
+      "style": {
+       "--ratio": "1.7777777777777777",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px"
+      }
+     },
+     {
+      "t": "group",
+      "style": {
+       "--border-width": "1px",
+       "--border-style": "none",
+       "--border-color": "rgb(var(--color-border-rgb) / 1.0)",
+       "--border-radius": "0px",
+       "--padding-block-start": "0px",
+       "--padding-block-end": "0px",
+       "--padding-inline-start": "0px",
+       "--padding-inline-end": "0px",
+       "--size-style-width": "100%",
+       "--size-style-height": "fit",
+       "--size-style-width-mobile": "100%",
+       "--size-style-width-mobile-min": "5rem",
+       "--flex-direction": "column",
+       "--flex-wrap": "nowrap",
+       "--flex-wrap-mobile": "wrap",
+       "--gap": "12px",
+       "--horizontal-alignment": "flex-start",
+       "--vertical-alignment": "center",
+       "--vertical-alignment-mobile": "center"
+      },
+      "children": [
+       {
+        "t": "text",
+        "cls": "h3",
+        "style": {
+         "--padding-block-start": "0px",
+         "--padding-block-end": "0px",
+         "--padding-inline-start": "0px",
+         "--padding-inline-end": "0px",
+         "--color": "var(--color-foreground)",
+         "--width": "fit-content",
+         "--max-width": "var(--max-width--body-normal)"
+        },
+        "html": "<h2>EFFECTS</h2>"
+       }
+      ],
+      "mobileColumn": true,
+      "sizes": [
+       "height-fit",
+       "width-custom"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "blocks_pBNPdc",
+   "scheme": "scheme-5",
+   "type": "section",
+   "full": true,
+   "style": {
+    "--flex-direction": "column",
+    "--flex-wrap": "nowrap",
+    "--flex-wrap-mobile": "wrap",
+    "--gap": "0px",
+    "--horizontal-alignment": "center",
+    "--vertical-alignment": "center",
+    "--vertical-alignment-mobile": "center",
+    "--padding-block-start": "0px",
+    "--padding-block-end": "0px"
+   },
+   "content": {
+    "t": "group",
+    "style": {
+     "--flex-direction": "column",
+     "--flex-wrap": "nowrap",
+     "--flex-wrap-mobile": "wrap",
+     "--gap": "0px",
+     "--horizontal-alignment": "center",
+     "--vertical-alignment": "center",
+     "--vertical-alignment-mobile": "center",
+     "--padding-block-start": "0px",
+     "--padding-block-end": "0px"
+    },
+    "mobileColumn": true,
+    "children": [
+     {
+      "t": "html",
+      "html": "<div class=\"ai-image-gallery-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<div class=\"ai-image-gallery__container-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<h2 class=\"ai-image-gallery__title-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">INCLUDED IN THE BUNDLE + MORE</h2>\n<div class=\"ai-image-gallery__grid-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img11bf7e4be2025b0e89e898a4ddb88377/view?project=6afd3365001c9a7ecfc6\" width=\"1080\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img564a69d408356ded772348225cc15a9d/view?project=6afd3365001c9a7ecfc6\" width=\"1920\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/imgb03bbf23bd0d45e3216b3c672baa1f66/view?project=6afd3365001c9a7ecfc6\" width=\"1920\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"619\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img6993337c38536c1c3dd784273c54cc76/view?project=6afd3365001c9a7ecfc6\" width=\"1100\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"1800\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img6341eb1c3b682c623e1f434891633085/view?project=6afd3365001c9a7ecfc6\" width=\"1800\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img9bfbab3c34edfc31a838a9c86b798ddc/view?project=6afd3365001c9a7ecfc6\" width=\"1920\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"815\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img38ecbe9b2e2b7673f9682d822a0963a6/view?project=6afd3365001c9a7ecfc6\" width=\"1080\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"1100\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img5f56bf19f0303eac585b02083479d7d4/view?project=6afd3365001c9a7ecfc6\" width=\"1100\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/imgf98cfba891dca74b7536515a0bdb31a5/view?project=6afd3365001c9a7ecfc6\" width=\"1920\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"768\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/imgae58ea5b8ea16e290516718d3226098c/view?project=6afd3365001c9a7ecfc6\" width=\"1408\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"2700\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/img58db9c8b33997c762bc5e4939abc8d8a/view?project=6afd3365001c9a7ecfc6\" width=\"4800\"/>\n</div>\n<div class=\"ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\">\n<img alt=\"\" class=\"ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng\" height=\"1080\" loading=\"lazy\" src=\"https://nyc.cloud.appwrite.io/v1/storage/buckets/files/files/imgfd27164b3ecd38c34da885fa2a5e97b5/view?project=6afd3365001c9a7ecfc6\" width=\"1080\"/>\n</div>\n</div>\n</div>\n</div>",
+      "css": "\n  .ai-image-gallery-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    width: 100%;\n    padding: 40px 0;\n  }\n\n  .ai-image-gallery__container-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    max-width: 1200px;\n    margin: 0 auto;\n    padding: 0 20px;\n  }\n\n  .ai-image-gallery__grid-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    display: grid;\n    grid-template-columns: repeat(3, 1fr);\n    gap: 16px;\n    margin-top: 24px;\n  }\n\n  .ai-image-gallery__title-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    text-align: center;\n    color: #000000;\n    font-size: 32px;\n    margin: 0;\n  }\n\n  .ai-image-gallery__item-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    position: relative;\n    overflow: hidden;\n    border-radius: 8px;\n    background-color: #f4f4f4;\n    aspect-ratio: 16/9;\n  }\n\n  .ai-image-gallery__image-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    width: 100%;\n    height: 100%;\n    object-fit: cover;\n    transition: transform 0.3s ease;\n  }\n\n  .ai-image-gallery__placeholder-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    background-color: #f4f4f4;\n    position: relative;\n  }\n\n  .ai-image-gallery__placeholder-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng svg {\n    width: 60%;\n    height: 60%;\n    opacity: 0.3;\n  }\n\n  .ai-image-gallery__empty-state-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    position: absolute;\n    bottom: 10px;\n    left: 50%;\n    transform: translateX(-50%);\n    font-size: 12px;\n    color: #666;\n    text-align: center;\n    pointer-events: none;\n  }\n\n  \n\n  .ai-image-gallery__overlay-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    position: absolute;\n    top: 0;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    background: linear-gradient(\n      to bottom,\n      rgba(0, 0, 0, 0) 0%,\n      rgba(0, 0, 0, 0.4) 100%\n    );\n    opacity: 0;\n    transition: opacity 0.3s ease;\n    display: flex;\n    align-items: flex-end;\n    padding: 20px;\n  }\n\n  \n\n  .ai-image-gallery__caption-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n    color: white;\n    font-size: 14px;\n    font-weight: 500;\n  }\n\n  @media screen and (max-width: 768px) {\n    .ai-image-gallery__grid-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n      grid-template-columns: repeat(2, 1fr);\n      gap: 12.0px;\n    }\n\n    .ai-image-gallery__container-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n      padding: 0 15px;\n    }\n  }\n\n  @media screen and (max-width: 480px) {\n    .ai-image-gallery__grid-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n      grid-template-columns: repeat(1, 1fr);\n      gap: 8.0px;\n    }\n\n    .ai-image-gallery__title-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n      font-size: 25.6px;\n    }\n\n    .ai-image-gallery__container-alzbtdedyk0xtb2hmqaigenblockf4be74eqr7eng {\n      padding: 0 10px;\n    }\n  }\n"
+     }
+    ]
+   }
+  },
+  {
+   "id": "product_recommendations_qggXJq",
+   "scheme": "scheme-5",
+   "type": "product-recommendations",
+   "style": {
+    "--padding-block-start": "max(20px, calc(var(--spacing-scale) * 48px))",
+    "--padding-block-end": "max(20px, calc(var(--spacing-scale) * 48px))",
+    "--gap": "max(24px, calc(var(--gap-scale, 1.0) * 28px))",
+    "--resource-list-column-gap-desktop": "12px",
+    "--resource-list-row-gap-desktop": "24px",
+    "--resource-list-columns": "repeat(4, 1fr)",
+    "--resource-list-columns-mobile": "repeat(2, 1fr)"
+   },
+   "heading": "You may also like"
+  }
+ ]
+}
