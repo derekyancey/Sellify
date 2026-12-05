@@ -30,6 +30,8 @@ from appwrite.services.users import Users
 
 DB_ID = os.environ.get("APPWRITE_DATABASE_ID", "yancey")
 BUCKET_ID = os.environ.get("APPWRITE_BUCKET_ID", "files")
+# Paid digital download files do NOT live in Appwrite Storage: the free plan allows one bucket and "files" is
+# public read. They live in a private Cloudflare R2 bucket (see appwrite/shared/r2.py and the README).
 TEAM_ID = os.environ.get("ADMIN_TEAM_ID", "admins")
 
 # column helpers: (kind, key, required, extra kwargs)
@@ -76,7 +78,10 @@ SCHEMA = {
                     # imported / richer catalog data (Shopify-compatible)
                     S("handle", 255), S("subtitle", 255), S("vendor", 255), S("productType", 255), LT("tags"), LT("images"), LT("variants"),
                     S("seoTitle", 255), S("seoDescription", 1024), B("tracksInventory", default=True), F("costPerItem", min=0),
-                    S("externalId", 64), S("source", 32), S("templateSuffix", 64)],
+                    S("externalId", 64), S("source", 32), S("templateSuffix", 64),
+                    # digital delivery: a file ID in the private R2 deliverables bucket (object <siteId>/<id>), never a URL.
+                    # A variant with its own file carries deliverableFileId inside the variants JSON instead.
+                    S("deliverableFileId", 36), S("deliverableName", 255)],
         "indexes": [("by_site", TablesDBIndexType.KEY, ["siteId"]), ("by_handle", TablesDBIndexType.KEY, ["siteId", "handle"])],
     },
     "customers": {
@@ -108,6 +113,16 @@ SCHEMA = {
                     F("total", True, min=0), S("currency", 8), E("status", ["open", "completed", "expired"], "open"), S("email", 255),
                     S("discountCode", 32), S("discountId", 36), F("discountAmount", min=0), B("acceptsMarketing", default=False), D("recoveryEmailedAt")],
         "indexes": [("by_ref", TablesDBIndexType.KEY, ["providerRef"]), ("by_site", TablesDBIndexType.KEY, ["siteId"])],
+    },
+    # One row per purchased digital line item. Admin-readable (no public access); the checkout function writes
+    # these after a paid order and checks them on every download. No token or URL is ever stored here.
+    "downloads": {
+        "public_read": False,
+        "columns": [S("siteId", 36, True), S("orderId", 36, True), S("productId", 36, True), S("variantId", 64), S("customerEmail", 255),
+                    I("downloadCount", min=0, default=0), I("maxDownloads", min=0, default=5), D("expiresAt"), D("createdAt"),
+                    D("lastDownloadAt"), D("revokedAt")],
+        "indexes": [("by_order", TablesDBIndexType.KEY, ["orderId"]), ("by_site", TablesDBIndexType.KEY, ["siteId"]),
+                    ("by_product", TablesDBIndexType.KEY, ["siteId", "productId"])],
     },
     "collections": {
         "public_read": True,  # storefronts read these with Yancey.collection()
@@ -257,7 +272,6 @@ def main():
         file_security=False, maximum_file_size=10_000_000,
         allowed_file_extensions=["jpg", "jpeg", "png", "gif", "webp", "svg", "avif", "pdf", "mp4", "csv", "txt"]),
         lambda: Storage(client).get_bucket(BUCKET_ID))
-
     email, password = os.environ.get("ADMIN_EMAIL"), os.environ.get("ADMIN_PASSWORD")
     if email:
         print("Admin user")

@@ -16,6 +16,7 @@ Routes (all POST with a JSON body, called via functions.createExecution from the
   /import/images | /import/summary
   /urls/scan | /import/content | /import/redirects | /import/shopify-redirects
       (keep Shopify's URLs: sitemap check, blog posts + pages, redirects; the last one needs SHOPIFY_ADMIN_TOKEN)
+  /deliverables/upload-url   (presigned PUT so the admin's browser uploads a download file straight to private R2)
   /finance/processors   (Stripe + PayPal balances, fees, payouts; read-only)
   /automations/preview | /automations/run   (also runs on this function's hourly schedule)
 
@@ -27,6 +28,7 @@ Secrets are function environment variables, never sent to the browser:
   RESEND_API_KEY (email), UNSUBSCRIBE_SECRET + CHECKOUT_PUBLIC_URL (campaign unsubscribe links),
   AUTOMATION_MAX_PER_RUN (default 50),
   SHOPIFY_ADMIN_TOKEN (optional, read_content + read_online_store_navigation: full blog import and Shopify's redirects)
+  R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET (private storage for digital download files)
 """
 import json
 import os
@@ -46,6 +48,7 @@ import google_oauth  # noqa: E402
 import imagecopy  # noqa: E402
 import importer  # noqa: E402
 import shopify_urls  # noqa: E402
+import r2  # noqa: E402
 from errors import HttpError  # noqa: E402
 
 CF = "https://api.cloudflare.com/client/v4"
@@ -619,6 +622,26 @@ def import_shopify_redirects(b):
                                          [importer._a(site, "domain"), domain])
 
 
+def deliverable_upload_url(b):
+    """Admin-only: a 15-minute presigned PUT into the private R2 bucket. Only the file ID goes on the product."""
+    site_id, name = need(b, "siteId", "name")
+    name, size = r2.safe_name(name), int(b.get("size") or 0)
+    if not r2.allowed(name):
+        raise HttpError(f"Download files must be one of: {', '.join(sorted(r2.EXTENSIONS))}")
+    if size > r2.MAX_BYTES:
+        raise HttpError(f"File is larger than {r2.MAX_BYTES // 1024 ** 2} MB")
+    try:
+        _db().get_row(os.environ.get("APPWRITE_DATABASE_ID", "yancey"), "sites", site_id)
+    except Exception:  # noqa: BLE001
+        raise HttpError("Unknown store", 404)
+    file_id = r2.new_file_id()
+    try:
+        url = r2.upload_url(site_id, file_id)
+    except r2.NotConfigured as e:
+        raise HttpError(str(e), 500)
+    return {"fileId": file_id, "name": name, "uploadUrl": url, "expiresIn": 900}
+
+
 def finance_processors(b):
     return finance.summary(max(1, min(int(b.get("days") or 30), 366)))
 
@@ -672,6 +695,7 @@ ROUTES = {
     "/import/content": import_content,
     "/import/redirects": import_redirects,
     "/import/shopify-redirects": import_shopify_redirects,
+    "/deliverables/upload-url": deliverable_upload_url,
     "/finance/processors": finance_processors,
     "/automations/preview": automations_preview,
     "/automations/run": automations_run,

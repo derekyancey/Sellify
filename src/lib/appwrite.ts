@@ -6,7 +6,7 @@ export const config = {
   projectId: env.VITE_APPWRITE_PROJECT_ID || "",
   databaseId: env.VITE_APPWRITE_DATABASE_ID || "yancey",
   functionId: env.VITE_APPWRITE_FUNCTION_ID || "site-ops",
-  bucketId: env.VITE_APPWRITE_BUCKET_ID || "files",
+  bucketId: env.VITE_APPWRITE_BUCKET_ID || "files",   // public: product + email images (download files live in private R2)
   checkoutPublicUrl: (env.VITE_CHECKOUT_PUBLIC_URL || "").replace(/\/$/, ""),   // the checkout function's domain
   pagespeedKey: env.VITE_PAGESPEED_API_KEY || "",
 };
