@@ -1,0 +1,206 @@
+/**
+ * MoonBear storefront Worker.
+ *
+ * Serves the static theme (storefront/dist, built by scripts/build_storefront.py) on Shopify's URL layout:
+ *   /  /products/<handle>  /collections/<handle>  /collections/<c>/products/<handle>  /pages/<handle>
+ *   /blogs/<blog>  /blogs/<blog>/tagged/<tag>  /blogs/<blog>/<article>  /search  /cart  /policies/<handle>
+ *
+ * Per request it:
+ *   - sends www. to the bare domain (301), like Shopify's primary domain setting;
+ *   - follows the store's URL redirects (the Appwrite "redirects" table, imported from Shopify) with a 301,
+ *     but only when the path doesn't exist, which is how Shopify applies them;
+ *   - puts the real title, description, canonical URL and social-share tags into the HTML, and answers
+ *     404 for products, pages and posts that don't exist, so search engines see what they saw on Shopify;
+ *   - passes the storefront's own Appwrite reads and checkout calls through /appwrite/v1, so the browser
+ *     talks to this domain only (no Appwrite web platform needed for it).
+ */
+
+const READ_TABLES = new Set(["products", "collections", "pages", "articles", "redirects"]);
+const CACHE_SECONDS = 300;
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    if (url.hostname === "www." + env.CANONICAL_HOST) {
+      url.hostname = env.CANONICAL_HOST;
+      return Response.redirect(url.toString(), 301);
+    }
+    if (url.pathname.startsWith("/appwrite/v1/")) return appwriteProxy(request, url, env);
+
+    // Static files: the engine, theme JSON, yancey.js.
+    if (/\.[a-z0-9]{2,5}$/i.test(url.pathname) && !url.pathname.startsWith("/products/")) {
+      const res = await env.ASSETS.fetch(request);
+      if (res.status !== 404) return res;
+    }
+
+    // Shopify sends /products/x/ and /PRODUCTS/X to the same page; keep URLs in one form.
+    const clean = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
+    if (clean !== url.pathname) { url.pathname = clean; return Response.redirect(url.toString(), 301); }
+
+    const db = new Store(env, ctx);
+    const route = parseRoute(url.pathname);
+    let found;
+    try { found = await lookup(db, route, url); }
+    catch (e) { console.error("lookup failed", e); found = { ok: true, meta: {} }; }   // Appwrite unreachable: still serve the page
+
+    if (!found.ok) {
+      const target = await db.redirect(url.pathname, url.search).catch(() => null);
+      if (target) return Response.redirect(new URL(target, url).toString(), 301);
+    }
+
+    const shell = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+    const html = injectMeta(shell, found.meta, url, env, found.ok);
+    const headers = new Headers(html.headers);
+    headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+    return new Response(html.body, { status: found.ok ? 200 : 404, headers });
+  },
+};
+
+/* ---------------- routes ---------------- */
+
+function parseRoute(pathname) {
+  let p;
+  try { p = decodeURI(pathname).toLowerCase(); } catch { p = pathname.toLowerCase(); }
+  const [a, b, c, d] = p.split("/").filter(Boolean);
+  if (!a) return { type: "home" };
+  if (a === "products" && b) return { type: "product", handle: b };
+  if (a === "collections" && b && c === "products" && d) return { type: "product", handle: d, collection: b };
+  if (a === "collections") return { type: "collection", handle: b || "all" };
+  if (a === "pages" && b) return { type: "page", handle: b };
+  if (a === "blogs" && b && c === "tagged" && d) return { type: "blog", blog: b };
+  if (a === "blogs" && b && c) return { type: "article", blog: b, handle: c };
+  if (a === "blogs" && b) return { type: "blog", blog: b };
+  if (["cart", "search", "account", "checkout", "thank-you"].includes(a)) return { type: a };
+  if (a === "policies" && b) return { type: "policy", handle: b };
+  return { type: "other" };
+}
+
+/** Whether the route exists, and the title/description/image for its HTML head. */
+async function lookup(db, r, url) {
+  switch (r.type) {
+    case "home": case "cart": case "search": case "account": case "checkout": case "thank-you":
+      return { ok: true, meta: {} };
+    case "product": {
+      const p = await db.one("products", [eq("handle", r.handle)], ["title", "subtitle", "seoTitle", "seoDescription", "description", "imageUrl", "status", "price", "handle"]);
+      if (!p || !["active", "unlisted"].includes(p.status)) return { ok: false };
+      const name = p.subtitle ? `${p.title} - ${p.subtitle}` : p.title;
+      return { ok: true, meta: { title: p.seoTitle || name, description: p.seoDescription || text(p.description), image: p.imageUrl, type: "product",
+        canonical: "/products/" + p.handle, price: p.price, noindex: p.status === "unlisted" } };
+    }
+    case "collection": {
+      if (r.handle === "all") return { ok: true, meta: { title: "Products", canonical: "/collections/all" } };
+      const c = await db.one("collections", [eq("handle", r.handle)], ["title", "seoTitle", "seoDescription", "description", "imageUrl", "published"]);
+      // Collections the theme builds from tags (no row) still exist on the storefront.
+      if (!c) return { ok: true, meta: { title: r.handle.replace(/-/g, " ").replace(/\b\w/g, (x) => x.toUpperCase()), canonical: "/collections/" + r.handle } };
+      if (c.published === false) return { ok: false };
+      return { ok: true, meta: { title: c.seoTitle || c.title, description: c.seoDescription || text(c.description), image: c.imageUrl, canonical: "/collections/" + r.handle } };
+    }
+    case "page": case "policy": {
+      const pg = await db.one("pages", [eq("handle", r.handle)], ["title", "seoTitle", "seoDescription", "bodyHtml", "published"]);
+      if (!pg || pg.published === false) return r.type === "policy" ? { ok: true, meta: { title: r.handle.replace(/-/g, " ") } } : { ok: false };
+      return { ok: true, meta: { title: pg.seoTitle || pg.title, description: pg.seoDescription || text(pg.bodyHtml), canonical: url.pathname } };
+    }
+    case "blog": {
+      const a = await db.one("articles", [eq("blogHandle", r.blog)], ["blogTitle"]);
+      return a ? { ok: true, meta: { title: a.blogTitle || r.blog, canonical: url.pathname } } : { ok: false };
+    }
+    case "article": {
+      const a = await db.one("articles", [eq("blogHandle", r.blog), eq("handle", r.handle)], ["title", "seoTitle", "seoDescription", "summaryHtml", "bodyHtml", "imageUrl", "published"]);
+      if (!a || a.published === false) return { ok: false };
+      return { ok: true, meta: { title: a.seoTitle || a.title, description: a.seoDescription || text(a.summaryHtml || a.bodyHtml), image: a.imageUrl, type: "article", canonical: url.pathname } };
+    }
+    default:
+      return { ok: false };
+  }
+}
+
+const eq = (attribute, value) => ({ method: "equal", attribute, values: [value] });
+const text = (html) => (html ? String(html).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().slice(0, 300) : "");
+
+/* ---------------- Appwrite (public reads, cached at the edge) ---------------- */
+
+class Store {
+  constructor(env, ctx) { this.env = env; this.ctx = ctx; }
+
+  async rows(table, queries) {
+    const e = this.env;
+    const q = [eq("siteId", e.SITE_ID), ...queries].map((x, i) => `queries[${i}]=${encodeURIComponent(JSON.stringify(x))}`).join("&");
+    const url = `${e.APPWRITE_ENDPOINT}/tablesdb/${e.APPWRITE_DATABASE}/tables/${table}/rows?${q}`;
+    const cache = caches.default, key = new Request(url);
+    let res = await cache.match(key);
+    if (!res) {
+      res = await fetch(url, { headers: { "X-Appwrite-Project": e.APPWRITE_PROJECT } });
+      if (!res.ok) throw new Error(`Appwrite ${res.status} reading ${table}`);
+      res = new Response(res.body, res);
+      res.headers.set("Cache-Control", `public, max-age=${CACHE_SECONDS}`);
+      this.ctx.waitUntil(cache.put(key, res.clone()));
+    }
+    return (await res.json()).rows;
+  }
+
+  async one(table, queries, fields) {
+    const rows = await this.rows(table, [...queries, { method: "select", values: fields }, { method: "limit", values: [1] }]);
+    return rows[0] || null;
+  }
+
+  /** The redirect for a path, matched the way yancey.js and the admin store it: lower case, no trailing slash, query kept. */
+  async redirect(pathname, search) {
+    let base;
+    try { base = decodeURI(pathname).toLowerCase(); } catch { base = pathname.toLowerCase(); }
+    base = base.replace(/\/{2,}/g, "/");
+    if (base.length > 1) base = base.replace(/\/+$/, "");
+    const full = search && search.length > 1 ? base + search : base;
+    const rows = await this.rows("redirects", [{ method: "equal", attribute: "path", values: full === base ? [base] : [full, base] }, { method: "limit", values: [2] }]);
+    const hit = rows.find((r) => r.path === full) || rows[0];
+    return hit && hit.target !== base ? hit.target : null;
+  }
+}
+
+/** /appwrite/v1/*: only the storefront's public table reads and its checkout calls, nothing else. */
+async function appwriteProxy(request, url, env) {
+  const rest = url.pathname.slice("/appwrite/v1".length);
+  const read = rest.match(/^\/tablesdb\/([^/]+)\/tables\/([^/]+)\/rows$/);
+  const exec = rest === "/functions/checkout/executions";
+  if (!((request.method === "GET" && read && read[1] === env.APPWRITE_DATABASE && READ_TABLES.has(read[2])) || (request.method === "POST" && exec))) {
+    return json({ message: "Not allowed" }, 403);
+  }
+  const headers = { "X-Appwrite-Project": env.APPWRITE_PROJECT };
+  if (request.method === "POST") headers["Content-Type"] = "application/json";
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (ip) headers["X-Forwarded-For"] = ip;
+  const res = await fetch(env.APPWRITE_ENDPOINT + rest + url.search, { method: request.method, headers, body: request.method === "POST" ? await request.text() : undefined });
+  const out = new Response(res.body, res);
+  out.headers.delete("Set-Cookie");
+  return out;
+}
+
+const json = (body, status) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+/* ---------------- HTML head ---------------- */
+
+function injectMeta(res, meta = {}, url, env, ok) {
+  const store = env.STORE_NAME;
+  const title = !ok ? `404 Not Found – ${store}` : meta.title ? `${meta.title} – ${store}` : null;
+  const canonical = `https://${env.CANONICAL_HOST}${meta.canonical || (url.pathname === "/" ? "/" : url.pathname)}`;
+  const tags = [
+    `<link rel="canonical" href="${attr(canonical)}">`,
+    `<meta property="og:site_name" content="${attr(store)}">`,
+    `<meta property="og:url" content="${attr(canonical)}">`,
+    `<meta property="og:type" content="${meta.type || "website"}">`,
+    title && `<meta property="og:title" content="${attr(meta.title || title)}">`,
+    meta.description && `<meta property="og:description" content="${attr(meta.description)}">`,
+    meta.image && `<meta property="og:image" content="${attr(meta.image)}">`,
+    meta.image ? `<meta name="twitter:card" content="summary_large_image">` : `<meta name="twitter:card" content="summary">`,
+    meta.price != null && `<meta property="og:price:amount" content="${attr(Number(meta.price).toFixed(2))}"><meta property="og:price:currency" content="USD">`,
+    (!ok || meta.noindex || url.hostname !== env.CANONICAL_HOST) && `<meta name="robots" content="noindex">`,
+  ].filter(Boolean).join("\n  ");
+
+  return new HTMLRewriter()
+    .on("title", { element(el) { if (title) el.setInnerContent(title); } })
+    .on('meta[name="description"]', { element(el) { if (meta.description) el.setAttribute("content", meta.description); } })
+    .on("head", { element(el) { el.append("\n  " + tags + "\n", { html: true }); } })
+    .transform(res);
+}
+
+const attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");

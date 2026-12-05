@@ -5,7 +5,9 @@
  * (index.json, product.json, product.<suffix>.json, ...) and an index.html that loads this
  * file. Products, collections, cart and checkout come from Sellify through yancey.js.
  *
- * Routes: /  /products/<handle>  /collections/<handle>  /cart
+ * Routes (Shopify's): /  /products/<handle>  /collections/<handle>  /collections/<c>/products/<handle>
+ *   /pages/<handle>  /blogs/<blog>  /blogs/<blog>/tagged/<tag>  /blogs/<blog>/<article>  /search?q=  /cart
+ *   /policies/<handle>  — anything else follows the store's URL redirects, else shows "page not found".
  * On the store's own domain these are real paths (the host serves index.html for every
  * path). Inside the Sellify dashboard (preview) the route travels in ?page=… instead.
  */
@@ -107,6 +109,7 @@
     var title = rule.title || handle.replace(/-/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
     var words = (rule.match || [handle.replace(/^adobe-/, "").replace(/-/g, " ")]).map(function (w) { return w.toLowerCase(); });
     var matches = list.filter(function (p) {
+      if (p.status === "unlisted") return false;   // like Shopify: reachable by URL only
       if (handle === "all") return true;
       if (handle === "sale") return onSale(p);
       if (handle === "free") return Number(p.price) === 0;
@@ -275,7 +278,7 @@
         }).join("") + "</div></div></section>";
       case "blog-posts":
         return open + '<div class="page-width">' + (s.header ? block(s.header, ctx) : "") + '<div class="posts">' + s.posts.map(function (p) {
-          var link = state.theme.blogBase ? state.theme.blogBase.replace(/\/$/, "") + p.href : p.href;
+          var link = href(p.href);
           return '<a class="post" href="' + attr(link) + '">' + (p.image ? '<img src="' + attr(p.image) + '" alt="" loading="lazy">' : "") + "<h3>" + esc(p.title) + '</h3><p class="post__meta">' + esc(p.meta.join(" | ")) + "</p></a>";
         }).join("") + "</div></div></section>";
       case "main-product":
@@ -455,6 +458,9 @@
     window.addEventListener("yancey:cart", function () { renderCart(); });
 
     var search = document.querySelector("[data-search]"), out = document.querySelector("[data-search-results]");
+    if (search) search.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && search.value.trim()) location.href = href("/search") + (preview ? "&q=" : "?q=") + encodeURIComponent(search.value.trim());
+    });
     if (search) search.addEventListener("input", async function () {
       var q = search.value.trim().toLowerCase(), list = await allProducts();
       var hits = q ? list.filter(function (p) { return (p.title + " " + (p.tags || []).join(" ") + " " + (p.productType || "")).toLowerCase().indexOf(q) >= 0; }).slice(0, 8) : [];
@@ -510,6 +516,56 @@
     }
   }
 
+  /* ---------------- Shopify routes: pages, blogs, search, redirects ---------------- */
+  function shopifyRoute(path) {
+    if (window.Yancey && Yancey.route) return Yancey.route(path);
+    var m = path.match(/^\/(?:collections\/[^/]+\/)?products\/([^/?#]+)/), c = path.match(/^\/collections\/([^/?#]+)/);
+    if (m) return { type: "product", handle: decodeURIComponent(m[1]) };
+    if (c) return { type: "collection", handle: decodeURIComponent(c[1]) };
+    if (path === "/" || path === "/cart") return { type: path === "/" ? "home" : "cart" };
+    return { type: "other" };
+  }
+  /** Follow the store's URL redirect for this path, as Shopify does for URLs that don't exist. */
+  async function followRedirect(path) {
+    if (preview || !hasStore() || !Yancey.redirect) return false;
+    var target = await Yancey.redirect(path + location.search).catch(function () { return null; });
+    if (!target) return false;
+    state.redirecting = true; location.replace(target); return true;
+  }
+  async function notFound(path, ctx) {
+    if (await followRedirect(path)) return;
+    ctx.missing = '<h1 class="collection__title">Page not found</h1><p>The page you were looking for does not exist. <a href="' + attr(href("/collections/all")) + '">Continue shopping</a></p>';
+    document.title = "404 Not Found – " + state.theme.name;
+    var robots = document.createElement("meta"); robots.name = "robots"; robots.content = "noindex"; document.head.appendChild(robots);
+  }
+  function setMeta(name, content) {
+    var m = document.querySelector('meta[name="' + name + '"]');
+    if (!m) { m = document.createElement("meta"); m.name = name; document.head.appendChild(m); }
+    m.content = String(content).replace(/<[^>]+>/g, "").slice(0, 320);
+  }
+  function titleCase(h) { return String(h).replace(/-/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
+  function fmtDate(d) { try { return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }); } catch (e) { return ""; } }
+  function article(title, body, a) {
+    var meta = a ? [a.author, a.publishedAt && fmtDate(a.publishedAt)].filter(Boolean).join(" | ") : "";
+    return '<div class="page-width page-narrow"><h1 class="collection__title">' + esc(title) + "</h1>" + (meta ? '<p class="post__meta">' + esc(meta) + "</p>" : "") +
+      (a && a.imageUrl ? '<img class="article__image" src="' + attr(a.imageUrl) + '" alt="">' : "") + '<div class="t t-rte">' + (body || "") + "</div>" +
+      (a ? '<p><a href="' + attr(href("/blogs/" + a.blogHandle)) + '">← Back to ' + esc(a.blogTitle || titleCase(a.blogHandle)) + "</a></p>" : "") + "</div>";
+  }
+  function blogList(b, tag) {
+    return '<div class="page-width"><h1 class="collection__title">' + esc(b.title) + (tag ? " – " + esc(titleCase(tag)) : "") + '</h1><div class="posts">' + b.articles.map(function (a) {
+      return '<a class="post" href="' + attr(href("/blogs/" + a.blogHandle + "/" + a.handle)) + '">' + (a.imageUrl ? '<img src="' + attr(a.imageUrl) + '" alt="" loading="lazy">' : "") +
+        "<h3>" + esc(a.title) + '</h3><p class="post__meta">' + esc([a.author, a.publishedAt && fmtDate(a.publishedAt)].filter(Boolean).join(" | ")) + "</p></a>";
+    }).join("") + "</div></div>";
+  }
+  function searchProducts(list, q) {
+    var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return list.filter(function (p) {
+      if (p.status === "unlisted") return false;
+      var hay = [p.title, p.subtitle, p.productType, p.vendor, p.description].concat(p.tags || []).join(" ").toLowerCase();
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+  }
+
   /* ---------------- boot ---------------- */
   async function templateFor(name) {
     try { return await getJSON(new URL("templates/" + name + ".json", THEME)); }
@@ -528,36 +584,62 @@
     applyTheme(theme);
     if (cfg.project && cfg.site) await loadScript(cfg.yancey, { endpoint: cfg.endpoint, project: cfg.project, site: cfg.site, successUrl: cfg.successUrl }).catch(function () {});
 
-    var path = route(), ctx = { first: true }, tpl, title = theme.name;
-    var m = path.match(/^\/products\/([^/?#]+)/), c = path.match(/^\/collections\/([^/?#]+)/);
-    if (m) {
-      ctx.product = await productByHandle(decodeURIComponent(m[1]));
-      if (!ctx.product) { tpl = { sections: [] }; ctx.missing = "We couldn't find that product."; }
+    var path = route(), ctx = { first: true }, tpl, title = theme.name, desc = null;
+    var r = shopifyRoute(path);
+    var page = function (html, t) { tpl = { sections: [] }; ctx.html = html; title = t + " – " + theme.name; };
+    if (r.type === "product") {
+      ctx.product = await productByHandle(r.handle);
+      if (!ctx.product) await notFound(path, ctx);
       else {
         var suffix = params.get("template") || ctx.product.templateSuffix;
         tpl = await templateFor(suffix ? "product." + suffix : "product");
         title = ctx.product.seoTitle || ctx.product.title + " – " + theme.name;
+        desc = ctx.product.seoDescription;
       }
-    } else if (c) {
-      ctx.collection = await collectionProducts(decodeURIComponent(c[1]));
+    } else if (r.type === "collection") {
+      ctx.collection = await collectionProducts(r.handle);
+      if (!ctx.collection.products.length && r.handle !== "all" && await followRedirect(path)) return;
       tpl = { sections: [{ id: "collection", type: "collection", scheme: theme.collectionScheme || "scheme-2" }] };
-      title = ctx.collection.title + " – " + theme.name;
-    } else if (path === "/" || path === "/cart") {
+      title = (ctx.collection.seoTitle || ctx.collection.title) + " – " + theme.name;
+      desc = ctx.collection.seoDescription;
+    } else if (r.type === "page" || r.type === "policy") {
+      var pg = hasStore() ? await Yancey.page(r.handle).catch(function () { return null; }) : null;
+      if (pg) { page(article(pg.title, pg.bodyHtml), pg.seoTitle || pg.title); desc = pg.seoDescription; }
+      else if (r.type === "policy") page(article(titleCase(r.handle), "<p>This policy is being updated. Please check back soon, or contact us.</p>"), titleCase(r.handle));
+      else await notFound(path, ctx);
+    } else if (r.type === "blog") {
+      var b = hasStore() ? await Yancey.blog(r.blog, { tag: r.tag }).catch(function () { return null; }) : null;
+      if (b && b.articles.length) page(blogList(b, r.tag), b.title);
+      else await notFound(path, ctx);
+    } else if (r.type === "article") {
+      var a = hasStore() ? await Yancey.article(r.blog, r.handle).catch(function () { return null; }) : null;
+      if (a) { page(article(a.title, a.bodyHtml, a), a.seoTitle || a.title); desc = a.seoDescription; }
+      else await notFound(path, ctx);
+    } else if (r.type === "search") {
+      var q = (params.get("q") || "").trim();
+      ctx.collection = { title: q ? "Search results for “" + q + "”" : "Search", products: q ? searchProducts(await allProducts(), q) : [] };
+      tpl = { sections: [{ id: "collection", type: "collection", scheme: theme.collectionScheme || "scheme-2" }] };
+      title = "Search – " + theme.name;
+    } else if (r.type === "home" || r.type === "cart") {
       tpl = await templateFor("index");
+    } else if (r.type === "account") {
+      page(article("Account", "<p>Customer accounts are coming soon. Your purchases and download links are in your order emails.</p>"), "Account");
     } else {
-      tpl = { sections: [] };
-      ctx.missing = 'This page isn’t part of the theme yet. <a href="' + attr(href("/")) + '">Back to the home page</a>.';
+      await notFound(path, ctx);
     }
+    if (state.redirecting) return;
+    tpl = tpl || { sections: [] };
+    if (desc) setMeta("description", desc);
     document.title = title;
     var html = "";
     for (var i = 0; i < tpl.sections.length; i++) html += await section(tpl.sections[i], ctx);
     var transparent = tpl.sections[0] && tpl.sections[0].type === "hero" && theme.header && theme.header.transparentOverHero;
     var app = document.getElementById("app");
-    app.innerHTML = header(transparent) + "<main id=\"main\">" + (ctx.missing ? notice(ctx.missing) : html) + "</main>" + footer() + cartDrawer();
+    app.innerHTML = header(transparent) + "<main id=\"main\">" + (ctx.missing ? notice(ctx.missing) : ctx.html ? '<section class="sec scheme-1 scheme">' + ctx.html + "</section>" : html) + "</main>" + footer() + cartDrawer();
     if (!hasStore()) app.insertAdjacentHTML("afterbegin", '<div class="preview-bar">Preview without store data: open it from Sellify (Online store → Themes) to see your products.</div>');
     wire(ctx);
     renderCart();
-    if (path === "/cart") openDrawer("cart");
+    if (r.type === "cart") openDrawer("cart");
     document.body.classList.add("is-ready");
   }
 

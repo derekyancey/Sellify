@@ -7,3 +7,5 @@ __pycache__
 *.pyc
 *.tsbuildinfo
 dist-storefront/
+storefront/dist
+storefront/.wrangler
