@@ -22,6 +22,7 @@ import Planned from "./pages/Planned";
 import Abandoned from "./pages/orders/Abandoned";
 import Collections from "./pages/products/Collections";
 import CollectionEditor from "./pages/products/CollectionEditor";
+import ProductEditor from "./pages/products/ProductEditor";
 import Inventory from "./pages/products/Inventory";
 import Segments from "./pages/customers/Segments";
 import Discounts from "./pages/Discounts";
@@ -78,6 +79,8 @@ function StoreRoutes() {
         <Route path="products/collections" element={<Collections />} />
         <Route path="products/collections/:id" element={<CollectionEditor />} />
         <Route path="products/inventory" element={<Inventory />} />
+        <Route path="products/new" element={<ProductEditor key="new" />} />
+        <Route path="products/:id" element={<ProductEditor />} />
         <Route path="customers" element={<Customers />} />
         <Route path="customers/segments" element={<Segments />} />
         <Route path="marketing" element={<Navigate to="campaigns" replace />} />

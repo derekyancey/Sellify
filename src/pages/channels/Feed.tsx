@@ -4,7 +4,7 @@ import { useSite } from "../../context/Site";
 import { config, isDemo } from "../../lib/appwrite";
 import { list, update } from "../../lib/data";
 import { useAsync } from "../../lib/useAsync";
-import { Badge, Button, Card, Field, Input, Loading, PageHeader } from "../../components/ui";
+import { buttonClass, Badge, Button, Card, Field, Input, Loading, PageHeader } from "../../components/ui";
 
 const DEFAULT_PATH = "/products/{handle}";
 const PLATFORMS = {
@@ -41,7 +41,7 @@ export default function Feed({ platform }: { platform: keyof typeof PLATFORMS })
 
   return (
     <>
-      <PageHeader title={P.title} subtitle={P.subtitle} actions={<a href={P.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium">Open {P.title.split(" ")[0]} <ExternalLink className="size-4" /></a>} />
+      <PageHeader title={P.title} subtitle={P.subtitle} actions={<a href={P.url} target="_blank" rel="noreferrer" className={buttonClass()}>Open {P.title.split(" ")[0]} <ExternalLink className="size-4" /></a>} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Your product feed" className="lg:col-span-2">
           {feedUrl ? (

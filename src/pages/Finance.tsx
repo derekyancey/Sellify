@@ -8,7 +8,7 @@ import { list, ops } from "../lib/data";
 import { useAsync } from "../lib/useAsync";
 import { date, daysAgo, money, num } from "../lib/format";
 import type { Order } from "../lib/types";
-import { Badge, Card, ErrorBox, Loading, PageHeader, Stat, Table, Td, cx } from "../components/ui";
+import { buttonClass, Badge, Card, ErrorBox, Loading, PageHeader, Stat, Table, Td, cx } from "../components/ui";
 import { downloadCsv } from "./Orders";
 
 const PROVIDERS = ["stripe", "paypal", "manual"] as const;
@@ -58,7 +58,7 @@ export default function Finance() {
         <div className="flex rounded-lg bg-zinc-200/70 p-0.5 text-sm">
           {[30, 90, 365].map(d => <button key={d} onClick={() => setDays(d)} className={cx("rounded-md px-3 py-1", days === d ? "bg-white font-medium shadow-sm" : "text-zinc-600")}>{d === 365 ? "1 year" : `${d} days`}</button>)}
         </div>
-        <button onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Download className="size-4" />Export for accountant</button>
+        <button onClick={exportCsv} className={buttonClass()}><Download className="size-4" />Export for accountant</button>
       </>} />
       {orders.error && <ErrorBox error={orders.error} />}
       {orders.loading ? <Loading /> : <>
