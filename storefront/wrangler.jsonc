@@ -1,5 +1,6 @@
 // The MoonBear storefront on Cloudflare Workers (free plan).
 // Theme files come from the Sellify admin site (ASSET_ORIGIN), so a theme change ships with the admin's deploy.
+// Use the admin site's custom domain: its *.appwrite.network address requires an Appwrite sign-in.
 // Deploy the Worker itself:  cd storefront && npx wrangler deploy
 {
   "name": "moonbear-storefront",
@@ -15,7 +16,7 @@
     "CANONICAL_HOST": "moonbear.shop",
     "THEME_ID": "moonbear",
     "CURRENCY": "USD",
-    "ASSET_ORIGIN": "https://6b00754f091d44b4fbd4.appwrite.network",
+    "ASSET_ORIGIN": "https://realniggafoods.com",
     "ASSET_TTL": "300"
   }
 }
