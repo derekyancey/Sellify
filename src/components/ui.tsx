@@ -104,17 +104,17 @@ export function Table({ head, children, empty }: { head: (ReactNode | HeadCell)[
 }
 export const Td = ({ children, className }: { children?: ReactNode; className?: string }) => <td className={cx("px-4 py-2.5", className)}>{children}</td>;
 
-export function Modal({ title, open, onClose, children, footer, wide }: { title: string; open: boolean; onClose(): void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ title, open, onClose, children, footer, wide, full }: { title: string; open: boolean; onClose(): void; children: ReactNode; footer?: ReactNode; wide?: boolean; full?: boolean }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:pt-20" onMouseDown={onClose}>
-      <div className={cx("w-full rounded-xl bg-white shadow-xl", wide ? "max-w-3xl" : "max-w-lg")} onMouseDown={e => e.stopPropagation()}>
+    <div className={cx("fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40", full ? "p-2 sm:p-6" : "p-4 sm:pt-20")} onMouseDown={onClose}>
+      <div className={cx("w-full rounded-xl bg-white shadow-xl", full ? "max-w-6xl" : wide ? "max-w-3xl" : "max-w-lg")} onMouseDown={e => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
           <h3 className="font-semibold">{title}</h3>
           <button onClick={onClose} className="rounded p-1 text-zinc-500 hover:bg-zinc-100" aria-label="Close"><X className="size-4" /></button>
         </div>
         <div className="space-y-3 p-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-zinc-100 px-4 py-3">{footer}</div>}
+        {footer && <div className={cx("flex justify-end gap-2 border-t border-zinc-100 px-4 py-3", full && "sticky bottom-0 rounded-b-xl bg-white")}>{footer}</div>}
       </div>
     </div>
   );

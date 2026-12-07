@@ -165,7 +165,7 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
   const smartIn = collections.filter(c => isSmart(c) && matchesRules(asProduct, c.rules));
 
   return (
-    <Modal open title={p.$id ? "Edit product" : "Add product"} onClose={onClose}
+    <Modal full open title={p.$id ? "Edit product" : "Add product"} onClose={onClose}
       footer={<>{p.$id && <Button variant="ghost" className="mr-auto text-red-600" onClick={del}>Delete</Button>}<Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
       {err && <ErrorBox error={err} />}
       {p.source === "shopify" && <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">Imported from Shopify (handle <code>{p.handle}</code>). Re-importing a newer export overwrites these fields, except a title you've split into title and subtitle.</p>}
@@ -173,7 +173,7 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
         <div className="sm:col-span-3"><Field label="Title"><Input value={p.title} onChange={e => setP(x => ({ ...x, title: e.target.value, handle: handleTouched ? x.handle : "" }))} placeholder="e.g. Replica 3" /></Field></div>
         <div className="sm:col-span-2"><Field label="Subtitle" hint="Shown under the title in small type."><Input value={p.subtitle ?? ""} onChange={e => set("subtitle", e.target.value)} placeholder="e.g. Title Presets" /></Field></div>
       </div>
-      <Field label="Description" hint="HTML is kept as-is."><Textarea rows={4} value={p.description ?? ""} onChange={e => set("description", e.target.value)} /></Field>
+      <Field label="Description" hint="HTML is kept as-is."><Textarea rows={14} className="font-mono text-xs" value={p.description ?? ""} onChange={e => set("description", e.target.value)} /></Field>
 
       <div>
         <div className="mb-1 flex items-center justify-between text-sm font-medium"><span>Images</span>
