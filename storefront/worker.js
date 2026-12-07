@@ -1,7 +1,8 @@
 /**
  * MoonBear storefront Worker.
  *
- * Serves the static theme (storefront/dist, built by scripts/build_storefront.py) on Shopify's URL layout:
+ * Serves the store's theme on Shopify's URL layout. The theme files (engine, theme.json, templates, yancey.js)
+ * come from the Sellify admin site, which ships them under /themes/<id>/ with every deploy, and are cached here:
  *   /  /products/<handle>  /collections/<handle>  /collections/<c>/products/<handle>  /pages/<handle>
  *   /blogs/<blog>  /blogs/<blog>/tagged/<tag>  /blogs/<blog>/<article>  /search  /cart  /policies/<handle>
  *
@@ -28,11 +29,10 @@ export default {
     }
     if (url.pathname.startsWith("/appwrite/v1/")) return appwriteProxy(request, url, env);
 
-    // Static files: the engine, theme JSON, yancey.js.
-    if (/\.[a-z0-9]{2,5}$/i.test(url.pathname) && !url.pathname.startsWith("/products/")) {
-      const res = await env.ASSETS.fetch(request);
-      if (res.status !== 404) return res;
-    }
+    // Theme files: the engine, theme JSON, templates, yancey.js and store settings.
+    if (url.pathname === "/store.json") return storeJson(env);
+    const asset = assetPath(url.pathname, env);
+    if (asset) return themeFile(asset, env, ctx);
 
     // Shopify sends /products/x/ and /PRODUCTS/X to the same page; keep URLs in one form.
     const clean = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
@@ -49,13 +49,59 @@ export default {
       if (target) return Response.redirect(new URL(target, url).toString(), 301);
     }
 
-    const shell = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+    const shell = new Response(INDEX_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     const html = injectMeta(shell, found.meta, url, env, found.ok);
     const headers = new Headers(html.headers);
     headers.set("Cache-Control", "public, max-age=0, must-revalidate");
     return new Response(html.body, { status: found.ok ? 200 : 404, headers });
   },
 };
+
+/* ---------------- theme files ---------------- */
+
+// The theme's index.html (public/themes/<id>/index.html) with paths from the store's root.
+const INDEX_HTML = `<!doctype html>
+<html lang="en" data-theme-root="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoonBear.shop</title>
+  <meta name="description" content="Premium creative assets for filmmakers: LUTs, title templates, fonts, textures, overlays and effects.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/engine/engine.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/engine/engine.js"></script>
+</body>
+</html>`;
+
+/** Storefront path → path on the admin site, or null when it isn't a theme file. */
+function assetPath(p, env) {
+  if (p.startsWith("/engine/") && /\.(js|css)$/.test(p)) return "/themes" + p;
+  if (p === "/theme.json" || (p.startsWith("/templates/") && p.endsWith(".json"))) return `/themes/${env.THEME_ID}${p}`;
+  if (p === "/yancey.js") return "/yancey.js";
+  return null;
+}
+
+async function themeFile(path, env, ctx) {
+  const src = env.ASSET_ORIGIN.replace(/\/$/, "") + path, cache = caches.default, key = new Request(src);
+  let res = await cache.match(key);
+  if (!res) {
+    const up = await fetch(src, { cf: { cacheTtl: Number(env.ASSET_TTL) || 300 } });
+    if (!up.ok) return new Response("Not found", { status: 404 });
+    res = new Response(up.body, up);
+    res.headers.set("Cache-Control", `public, max-age=${Number(env.ASSET_TTL) || 300}`);
+    for (const h of ["Set-Cookie", "Access-Control-Allow-Origin", "X-Robots-Tag"]) res.headers.delete(h);
+    ctx.waitUntil(cache.put(key, res.clone()));
+  }
+  return res;
+}
+
+function storeJson(env) {
+  return json({ endpoint: "/appwrite/v1", project: env.APPWRITE_PROJECT, site: env.SITE_ID, currency: env.CURRENCY || "USD", successUrl: "/?checkout=success" }, 200);
+}
 
 /* ---------------- routes ---------------- */
 

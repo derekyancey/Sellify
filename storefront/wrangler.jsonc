@@ -1,22 +1,21 @@
 // The MoonBear storefront on Cloudflare Workers (free plan).
-// Build the static theme first:  python scripts/build_storefront.py moonbear storefront/dist
-// Then deploy:                    cd storefront && npx wrangler deploy
+// Theme files come from the Sellify admin site (ASSET_ORIGIN), so a theme change ships with the admin's deploy.
+// Deploy the Worker itself:  cd storefront && npx wrangler deploy
 {
   "name": "moonbear-storefront",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "run_worker_first": true
-  },
   "vars": {
     "APPWRITE_ENDPOINT": "https://nyc.cloud.appwrite.io/v1",
     "APPWRITE_PROJECT": "6afd3365001c9a7ecfc6",
     "APPWRITE_DATABASE": "yancey",
     "SITE_ID": "6afe35ac001d18a3e5ad",
     "STORE_NAME": "MoonBear",
-    "CANONICAL_HOST": "moonbear.shop"
+    "CANONICAL_HOST": "moonbear.shop",
+    "THEME_ID": "moonbear",
+    "CURRENCY": "USD",
+    "ASSET_ORIGIN": "https://6b00754f091d44b4fbd4.appwrite.network",
+    "ASSET_TTL": "300"
   }
 }
