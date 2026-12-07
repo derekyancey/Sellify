@@ -11,6 +11,7 @@ checkout: PUBLIC Appwrite Function your storefronts call to take payments.
   GET /feed.xml?site=ID  product feed for Google Merchant Center (free listings), TikTok, Pinterest, Meta
   GET /download?token=T  confirmation page for a paid digital download (email links land here)
   POST /download         token=T (form): checks the link, uses one download, redirects to a 5-minute private R2 URL
+  POST /account/orders   {siteId, jwt} signed-in customer's orders (matched by email) with download links
   (optional on any cart route: discountCode, acceptsMarketing)
 
 Prices, stock and currency are always read from Appwrite, never from the browser.
@@ -283,6 +284,44 @@ def download(req):
     return ("redirect", 303, url)
 
 
+def _account_user(req, body):
+    """The signed-in customer, proven by a short-lived Appwrite JWT (from the body, or the header Appwrite adds
+    when a signed-in user runs the function). Never trusts an email or user ID sent by the browser."""
+    jwt = str(body.get("jwt") or _headers(req).get("x-appwrite-user-jwt") or "")
+    if not jwt:
+        raise HttpError("Sign in to see your orders", 401)
+    from appwrite.client import Client
+    from appwrite.exception import AppwriteException
+    from appwrite.services.account import Account
+    client = (Client().set_endpoint(os.environ["APPWRITE_FUNCTION_API_ENDPOINT"])
+              .set_project(os.environ["APPWRITE_FUNCTION_PROJECT_ID"]).set_jwt(jwt))
+    try:
+        user = Account(client).get()
+    except AppwriteException:
+        raise HttpError("Your session has ended. Sign in again.", 401)
+    def field(*names):
+        for n in names:
+            v = user.get(n) if isinstance(user, dict) else getattr(user, n, None)
+            if v is not None:
+                return v
+        return None
+    email, verified = field("email"), field("emailVerification", "emailverification", "email_verification")
+    if not email or not verified:
+        raise HttpError("Confirm your email to see your orders", 403)
+    return {"email": email, "name": field("name") or ""}
+
+
+def account_orders(req):
+    body = _json(req)
+    site_id = str(body.get("siteId") or "")
+    if not site_id:
+        raise HttpError("Missing siteId")
+    user = _account_user(req, body)
+    store = _store(req)
+    store.site(site_id)
+    return {"email": user["email"], "name": user.get("name") or "", "orders": store.account_orders(site_id, user["email"])}
+
+
 def store_db():
     from store import DB
     return DB
@@ -294,6 +333,7 @@ ROUTES = {
     "/discount": discount_preview,
     "/unsubscribe": unsubscribe,
     "/download": download,
+    "/account/orders": account_orders,
     "/stripe/session": stripe_session,
     "/stripe/webhook": stripe_webhook,
     "/paypal/create": paypal_create,

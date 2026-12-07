@@ -12,8 +12,9 @@
  *     but only when the path doesn't exist, which is how Shopify applies them;
  *   - puts the real title, description, canonical URL and social-share tags into the HTML, and answers
  *     404 for products, pages and posts that don't exist, so search engines see what they saw on Shopify;
- *   - passes the storefront's own Appwrite reads and checkout calls through /appwrite/v1, so the browser
- *     talks to this domain only (no Appwrite web platform needed for it).
+ *   - passes the storefront's own Appwrite reads, checkout calls and customer sign-in (emailed code) through
+ *     /appwrite/v1, so the browser talks to this domain only (no Appwrite web platform needed for it), and
+ *     keeps the customer's session in a cookie for this domain.
  */
 
 const READ_TABLES = new Set(["products", "collections", "pages", "articles", "redirects"]);
@@ -117,7 +118,7 @@ function parseRoute(pathname) {
   if (a === "blogs" && b && c === "tagged" && d) return { type: "blog", blog: b };
   if (a === "blogs" && b && c) return { type: "article", blog: b, handle: c };
   if (a === "blogs" && b) return { type: "blog", blog: b };
-  if (["cart", "search", "account", "checkout", "thank-you"].includes(a)) return { type: a };
+  if (["cart", "search", "account", "checkout", "thank-you"].includes(a)) return { type: a };   // /account/* too
   if (a === "policies" && b) return { type: "policy", handle: b };
   return { type: "other" };
 }
@@ -203,21 +204,45 @@ class Store {
   }
 }
 
-/** /appwrite/v1/*: only the storefront's public table reads and its checkout calls, nothing else. */
+/** Customer sign-in calls (email code) the storefront may make, as "METHOD /path". */
+const ACCOUNT_CALLS = new Set(["POST /account/tokens/email", "POST /account/sessions/token", "GET /account", "POST /account/jwts", "DELETE /account/sessions/current"]);
+
+/** /appwrite/v1/*: only the storefront's public table reads, checkout calls and customer sign-in, nothing else.
+ *  Sign-in sessions live in an Appwrite cookie that this Worker re-issues for the store's own domain. */
 async function appwriteProxy(request, url, env) {
   const rest = url.pathname.slice("/appwrite/v1".length);
   const read = rest.match(/^\/tablesdb\/([^/]+)\/tables\/([^/]+)\/rows$/);
   const exec = rest === "/functions/checkout/executions";
-  if (!((request.method === "GET" && read && read[1] === env.APPWRITE_DATABASE && READ_TABLES.has(read[2])) || (request.method === "POST" && exec))) {
+  const account = ACCOUNT_CALLS.has(`${request.method} ${rest}`);
+  if (!((request.method === "GET" && read && read[1] === env.APPWRITE_DATABASE && READ_TABLES.has(read[2])) || (request.method === "POST" && exec) || account)) {
     return json({ message: "Not allowed" }, 403);
   }
   const headers = { "X-Appwrite-Project": env.APPWRITE_PROJECT };
   if (request.method === "POST") headers["Content-Type"] = "application/json";
   const ip = request.headers.get("CF-Connecting-IP");
   if (ip) headers["X-Forwarded-For"] = ip;
-  const res = await fetch(env.APPWRITE_ENDPOINT + rest + url.search, { method: request.method, headers, body: request.method === "POST" ? await request.text() : undefined });
+  const ua = request.headers.get("User-Agent");
+  if (ua) headers["User-Agent"] = ua;
+  if (account) {
+    // Only Appwrite's own session cookies go upstream.
+    const cookies = (request.headers.get("Cookie") || "").split(/;\s*/).filter((c) => /^a_session_/.test(c));
+    if (cookies.length) headers["Cookie"] = cookies.join("; ");
+  }
+  const res = await fetch(env.APPWRITE_ENDPOINT + rest + url.search, {
+    method: request.method, headers, body: request.method === "POST" ? await request.text() : undefined,
+  });
   const out = new Response(res.body, res);
   out.headers.delete("Set-Cookie");
+  out.headers.delete("X-Fallback-Cookies");
+  out.headers.set("Cache-Control", "no-store");
+  if (account) {
+    for (const c of res.headers.getSetCookie ? res.headers.getSetCookie() : []) {
+      if (!/^a_session_/.test(c)) continue;
+      // Same cookie, scoped to this domain: drop Appwrite's Domain, keep it HTTP-only and secure.
+      const parts = c.split(/;\s*/).filter((p) => !/^(domain|samesite|secure|httponly|path)=?/i.test(p));
+      out.headers.append("Set-Cookie", [...parts, "Path=/", "HttpOnly", "Secure", "SameSite=Lax"].join("; "));
+    }
+  }
   return out;
 }
 

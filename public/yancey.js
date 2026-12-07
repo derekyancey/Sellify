@@ -261,6 +261,36 @@
     return null;
   }
 
+  // ------------------------------------------------------------------ customer accounts (sign in with an emailed code)
+  // Appwrite email OTP. On the store's own domain the storefront Worker passes /appwrite/v1/account/* through and keeps
+  // the session in a cookie for that domain, so a signed-in customer stays signed in between visits.
+  async function api(method, path, body) {
+    var res = await fetch(cfg.endpoint + path, {
+      method: method, credentials: "include",
+      headers: { "Content-Type": "application/json", "X-Appwrite-Project": cfg.project },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    var json = res.status === 204 ? {} : await res.json().catch(function () { return {}; });
+    if (!res.ok) { var e = new Error(json.message || "Something went wrong"); e.status = res.status; e.type = json.type; throw e; }
+    return json;
+  }
+  var account = {
+    /** Email a 6-digit code. Returns the userId to pass to verify(). New emails get an account. */
+    sendCode: async function (email) {
+      var t = await api("POST", "/account/tokens/email", { userId: "unique()", email: String(email || "").trim() });
+      return t.userId;
+    },
+    verify: function (userId, code) { return api("POST", "/account/sessions/token", { userId: userId, secret: String(code || "").replace(/\s+/g, "") }); },
+    /** The signed-in customer, or null. */
+    get: function () { return api("GET", "/account").catch(function (e) { if (e.status === 401) return null; throw e; }); },
+    signOut: function () { return api("DELETE", "/account/sessions/current").catch(function () {}); },
+    /** {email, name, orders:[{number, placedAt, total, items:[{title, download?, downloadsLeft?, downloadPending?}]}]} */
+    orders: async function () {
+      var jwt = (await api("POST", "/account/jwts")).jwt;
+      return call("/account/orders", { siteId: cfg.site, jwt: jwt });
+    },
+  };
+
   window.Yancey = { cart: cart, products: function () { return products(); }, product: product, collection: collection, discount: discount,
-    route: route, urls: urls, redirect: redirect, page: page, blog: blog, article: article, checkout: checkout, handleReturn: handleReturn, config: function () { return call("/config", {}); }, settings: cfg };
+    route: route, urls: urls, redirect: redirect, account: account, page: page, blog: blog, article: article, checkout: checkout, handleReturn: handleReturn, config: function () { return call("/config", {}); }, settings: cfg };
 })();

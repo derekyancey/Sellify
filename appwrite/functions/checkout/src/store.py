@@ -321,6 +321,65 @@ class Store:
         self.db.update_row(DB, "downloads", rid, {"lastDownloadAt": dt.datetime.now(dt.timezone.utc).isoformat()})
         return True
 
+    # ------------------------------------------------------------------ customer accounts
+    ORDER_FIELDS = ["$id", "number", "placedAt", "$createdAt", "total", "subtotal", "discountAmount", "currency", "items",
+                    "financialStatus", "fulfillmentStatus", "cancelledAt", "customerEmail"]
+
+    def account_orders(self, site_id, email, limit=50):
+        """A signed-in customer's orders on this store, newest first. Matched by email, so orders imported from
+        Shopify (and ones placed before the account existed) show up too. Paid digital items get a working link."""
+        email = (email or "").strip()
+        if not email:
+            return []
+        variants = list(dict.fromkeys([email, email.lower()]))
+        rows = self.db.list_rows(DB, "orders", queries=[Query.equal("siteId", site_id), Query.equal("customerEmail", variants),
+                                                        Query.order_desc("number"), Query.limit(limit)]).rows
+        out = []
+        for o in rows:
+            items = a(o, "items")
+            items = json.loads(items) if isinstance(items, str) else items or []
+            paid = a(o, "financialStatus") == "paid" and not a(o, "cancelledAt")
+            links = self.account_links(a(o, "$id"), site_id, a(o, "customerEmail"), items) if paid else {}
+            out.append({
+                "id": a(o, "$id"), "number": a(o, "number"), "placedAt": a(o, "placedAt") or a(o, "$createdAt"),
+                "total": a(o, "total"), "currency": a(o, "currency"), "financialStatus": a(o, "financialStatus"),
+                "fulfillmentStatus": a(o, "fulfillmentStatus"), "cancelled": bool(a(o, "cancelledAt")),
+                "items": [{"title": it.get("title"), "variantTitle": it.get("variantTitle"), "quantity": it.get("quantity") or 1,
+                           "price": it.get("price"), "productId": it.get("productId"), **links.get(i, {})} for i, it in enumerate(items)],
+            })
+        return out
+
+    def account_links(self, order_id, site_id, email, items, now=None):
+        """{line index: {download, downloadsLeft} | {downloadPending}} for a paid order's digital items. Creates the
+        download records if the order never had any (imported orders), and renews an expired link for another
+        LINK_DAYS days. The download count is kept, so the per-item limit still applies."""
+        try:
+            created = self.create_downloads(order_id, site_id, email, items, now=now)
+        except Exception:  # noqa: BLE001 - order history still shows without links
+            return {}
+        out = {}
+        for i, it in enumerate(items):
+            rid = self.download_id(order_id, i)
+            entry = next((c for c in created if a(c["download"], "$id") == rid), None)
+            if not entry:
+                continue
+            rec = entry["download"]
+            if a(rec, "revokedAt"):
+                continue
+            if not entry["hasFile"]:
+                out[i] = {"downloadPending": True}
+                continue
+            left = (a(rec, "maxDownloads") or dl.MAX_DOWNLOADS) - (a(rec, "downloadCount") or 0)
+            if left <= 0 or not dl.configured():
+                out[i] = {"downloadsLeft": max(0, left)}
+                continue
+            expires = a(rec, "expiresAt")
+            if not expires or dl.epoch(expires) <= dl.epoch(now or dt.datetime.now(dt.timezone.utc)) + 3600:
+                expires = dl.new_expiry(now).isoformat()
+                self.db.update_row(DB, "downloads", rid, {"expiresAt": expires})
+            out[i] = {"download": dl.link(dl.make_token(rid, order_id, it.get("productId"), expires)), "downloadsLeft": left}
+        return out
+
     def revoke_downloads(self, order_id):
         now = dt.datetime.now(dt.timezone.utc).isoformat()
         rows = self.db.list_rows(DB, "downloads", queries=[Query.equal("orderId", order_id), Query.limit(100)]).rows

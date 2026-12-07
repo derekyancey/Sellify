@@ -349,7 +349,7 @@
       '<a class="logo" href="' + attr(href("/")) + '"><img src="' + attr(t.logo) + '" alt="' + attr(t.name) + '"></a>' +
       '<nav class="nav only-desktop" aria-label="Main"><ul>' + (h.menu || []).map(item).join("") + "</ul></nav>" +
       '<div class="hdr-actions"><button type="button" class="hdr-icon only-desktop" data-open="search" aria-label="Search">' + icon("search") + "</button>" +
-      '<a class="hdr-icon" href="' + attr(h.accountUrl || "#") + '" aria-label="Account">' + icon("account") + "</a>" +
+      '<a class="hdr-icon" href="' + attr(href(hasStore() ? "/account" : h.accountUrl || "#")) + '" aria-label="Account">' + icon("account") + "</a>" +
       '<button type="button" class="hdr-icon cart-btn" data-open="cart" aria-label="Cart">' + icon("cart") + '<span class="cart-count" data-cart-count hidden></span></button></div></div>' +
       '<div class="menu-drawer scheme-1 scheme" data-drawer="menu"><button type="button" class="hdr-icon drawer-close" data-close aria-label="Close">' + icon("close") + "</button><nav>" + drawer + "</nav></div></header>";
   }
@@ -566,6 +566,72 @@
     });
   }
 
+  /* ---------------- customer account: sign in with an emailed code, then orders and downloads ---------------- */
+  function accountPage(el) {
+    if (!el) return;
+    if (!hasStore() || !Yancey.account) { el.innerHTML = '<h1 class="collection__title">Account</h1><p>Accounts are available on the live store.</p>'; return; }
+    var A = Yancey.account, state = { email: "", userId: null };
+    var set = function (html) { el.innerHTML = '<h1 class="collection__title">Account</h1>' + html; };
+    var errorText = function (e) {
+      if (e && e.status === 429) return "Too many attempts. Please wait a few minutes and try again.";
+      if (e && /token|secret|invalid/i.test(e.type || "")) return "That code didn’t work. Check it, or send a new one.";
+      return (e && e.message) || "Something went wrong. Please try again.";
+    };
+    function emailStep(msg) {
+      set('<p>Sign in with your email. We’ll send you a 6-digit code — no password needed. Use the email you ordered with to see your past orders and downloads.</p>' +
+        '<form class="account__form" data-step="email"><label>Email<input type="email" name="email" required autocomplete="email" value="' + attr(state.email) + '"></label>' +
+        '<button class="btn btn--primary" type="submit">Send code</button><p class="account__err" role="alert">' + esc(msg || "") + "</p></form>");
+      var f = el.querySelector("form");
+      f.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var b = f.querySelector("button"); b.disabled = true; b.textContent = "Sending…";
+        state.email = f.email.value.trim();
+        try { state.userId = await A.sendCode(state.email); codeStep(); }
+        catch (err) { emailStep(errorText(err)); }
+      });
+      f.email.focus();
+    }
+    function codeStep(msg) {
+      set('<p>We sent a 6-digit code to <strong>' + esc(state.email) + '</strong>. It can take a minute to arrive; check your spam folder too.</p>' +
+        '<form class="account__form" data-step="code"><label>Code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>' +
+        '<button class="btn btn--primary" type="submit">Sign in</button><p class="account__err" role="alert">' + esc(msg || "") + "</p>" +
+        '<p class="account__alt"><button type="button" class="btn btn--link" data-resend>Send a new code</button> · <button type="button" class="btn btn--link" data-change>Use a different email</button></p></form>');
+      var f = el.querySelector("form");
+      f.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var b = f.querySelector('button[type="submit"]'); b.disabled = true; b.textContent = "Signing in…";
+        try { await A.verify(state.userId, f.code.value); await ordersStep(); }
+        catch (err) { codeStep(errorText(err)); }
+      });
+      el.querySelector("[data-resend]").addEventListener("click", async function () {
+        try { state.userId = await A.sendCode(state.email); codeStep("New code sent."); } catch (err) { codeStep(errorText(err)); }
+      });
+      el.querySelector("[data-change]").addEventListener("click", function () { emailStep(); });
+      f.code.focus();
+    }
+    async function ordersStep() {
+      set('<p class="account__msg">Loading your orders…</p>');
+      var data;
+      try { data = await A.orders(); }
+      catch (err) { if (err.status === 401) return emailStep(); set('<p class="account__err">' + esc(errorText(err)) + "</p>"); return; }
+      var orders = data.orders || [];
+      set('<p class="account__who">Signed in as <strong>' + esc(data.email) + '</strong> · <button type="button" class="btn btn--link" data-signout>Sign out</button></p>' +
+        "<h2>Orders</h2>" + (orders.length ? orders.map(orderCard).join("") : '<p>No orders for this email yet. <a href="' + attr(href("/collections/all")) + '">Start shopping</a></p>'));
+      el.querySelector("[data-signout]").addEventListener("click", async function () { await A.signOut(); state = { email: "", userId: null }; emailStep(); });
+    }
+    function orderCard(o) {
+      var status = o.cancelled ? "Cancelled" : { paid: "Paid", refunded: "Refunded", partially_refunded: "Partly refunded", pending: "Payment pending", voided: "Voided" }[o.financialStatus] || o.financialStatus || "";
+      return '<div class="account__order"><div class="account__order-head"><strong>Order #' + esc(o.number) + "</strong><span>" + esc(o.placedAt ? fmtDate(o.placedAt) : "") + "</span><span>" + esc(status) + "</span><span>" + esc(money(o.total)) + "</span></div><ul>" +
+        o.items.map(function (it) {
+          var right = it.download ? '<a class="btn btn--secondary account__dl" href="' + attr(it.download) + '" rel="noopener">Download</a><small>' + esc(it.downloadsLeft) + " left</small>"
+            : it.downloadPending ? "<small>Your download will appear here soon.</small>"
+            : it.downloadsLeft === 0 ? "<small>Download limit reached — contact us for a new link.</small>" : "";
+          return "<li><span>" + esc(it.title || "Item") + (it.variantTitle && it.variantTitle !== "Default Title" ? " – " + esc(it.variantTitle) : "") + (it.quantity > 1 ? " × " + esc(it.quantity) : "") + '</span><span class="account__item-right">' + right + "</span></li>";
+        }).join("") + "</ul></div>";
+    }
+    A.get().then(function (u) { if (u) ordersStep(); else emailStep(); }).catch(function () { emailStep(); });
+  }
+
   /* ---------------- boot ---------------- */
   async function templateFor(name) {
     try { return await getJSON(new URL("templates/" + name + ".json", THEME)); }
@@ -623,7 +689,8 @@
     } else if (r.type === "home" || r.type === "cart") {
       tpl = await templateFor("index");
     } else if (r.type === "account") {
-      page(article("Account", "<p>Customer accounts are coming soon. Your purchases and download links are in your order emails.</p>"), "Account");
+      page('<div class="page-width page-narrow account" data-account><h1 class="collection__title">Account</h1><p class="account__msg">Loading…</p></div>', "Account");
+      ctx.account = true;
     } else {
       await notFound(path, ctx);
     }
@@ -640,6 +707,7 @@
     wire(ctx);
     renderCart();
     if (r.type === "cart") openDrawer("cart");
+    if (ctx.account) accountPage(document.querySelector("[data-account]"));
     document.body.classList.add("is-ready");
   }
 
