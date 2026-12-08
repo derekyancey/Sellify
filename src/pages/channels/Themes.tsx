@@ -4,7 +4,7 @@ import { useSite, useStorePath } from "../../context/Site";
 import { list, update } from "../../lib/data";
 import { loadTheme, previewUrl, THEME_IDS, type ThemeInfo } from "../../lib/themes";
 import { useAsync } from "../../lib/useAsync";
-import { Badge, Button, Card, ErrorBox, Loading, PageHeader, Select, Table, Td, cx } from "../../components/ui";
+import { buttonClass, Badge, Button, Card, ErrorBox, Loading, PageHeader, Select, Table, Td, cx } from "../../components/ui";
 import { Link } from "react-router-dom";
 
 /** Online store → Themes: the store's current theme, a live preview, the theme library and product templates. */
@@ -49,7 +49,7 @@ export default function Themes() {
   return (
     <>
       <PageHeader title="Themes" subtitle={current ? <>Current theme: <b>{current.name}</b></> : "No theme published yet: your storefront uses your own site's code."}
-        actions={shown && <a href={previewUrl(shown.id, s, page)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium">Open preview <ExternalLink className="size-4" /></a>} />
+        actions={shown && <a href={previewUrl(shown.id, s, page)} target="_blank" rel="noreferrer" className={buttonClass()}>Open preview <ExternalLink className="size-4" /></a>} />
 
       {shown && (
         <Card title={<span className="flex items-center gap-2">{shown.name}{shown.id === s.themeId ? <Badge tone="green">Current</Badge> : <Badge tone="yellow">Previewing</Badge>}</span>}

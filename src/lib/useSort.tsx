@@ -83,7 +83,7 @@ export function useSort<T>(rows: T[], columns: Record<string, (row: T) => SortVa
       align: o.align,
       content: (
         <button type="button" onClick={() => toggle(key)} title={`Sort by ${label.toLowerCase()}: ${hint}`}
-          className={`group/sort -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 uppercase tracking-wide hover:bg-zinc-100 hover:text-zinc-900 ${active ? "text-zinc-900" : ""} ${o.align === "right" ? "flex-row-reverse" : ""}`}>
+          className={`group/sort -mx-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-zinc-200/60 hover:text-zinc-900 ${active ? "text-zinc-900" : ""} ${o.align === "right" ? "flex-row-reverse" : ""}`}>
           {label}
           <Icon className={`size-3.5 shrink-0 ${active ? "" : "opacity-30 group-hover/sort:opacity-80 group-focus-visible/sort:opacity-80"}`} aria-hidden="true" />
         </button>

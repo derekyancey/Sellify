@@ -8,7 +8,7 @@ import { useAsync } from "../../lib/useAsync";
 import { money } from "../../lib/format";
 import { FIELDS, OPS, SORTS, collectionProducts, isMulti, matchesRules, needsValue, opsFor, salesByProduct, slug, valueOptions } from "../../lib/collections";
 import type { Collection, CollectionCondition, CollectionField, CollectionRules, CollectionSort, Product } from "../../lib/types";
-import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Select, Textarea, cx } from "../../components/ui";
+import { Badge, Button, Card, ChipInput, ErrorBox, Field, Input, Loading, Select, Textarea, cx } from "../../components/ui";
 import { redirectMoved } from "../../lib/redirects";
 
 type Draft = Omit<Collection, "$id" | "$createdAt" | "siteId"> & { $id?: string };
@@ -197,38 +197,6 @@ function Conditions({ rules, onChange, opts, products }: { rules: CollectionRule
 }
 
 /** Several values as removable chips ("is any of Color, Music, Overlay"), with suggestions from the catalog. */
-function ChipInput({ values, onChange, options, placeholder, strict }: { values: string[]; onChange(v: string[]): void; options: string[]; placeholder: string; strict?: boolean }) {
-  const [text, setText] = useState("");
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  const has = (v: string) => values.some(x => x.toLowerCase() === v.toLowerCase());
-  const add = (v: string) => { v = v.trim(); if (v && !has(v) && (!strict || options.includes(v))) onChange([...values, v]); setText(""); };
-  const matches = options.filter(o => !has(o) && o.toLowerCase().includes(text.toLowerCase())).slice(0, 50);
-  return (
-    <div className="relative mt-2">
-      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-zinc-300 bg-white p-1.5" onClick={() => ref.current?.focus()}>
-        {values.map(v => (
-          <span key={v} className="inline-flex items-center gap-1 rounded-full bg-zinc-100 py-0.5 pr-1 pl-2.5 text-sm">
-            {v}<button onClick={e => { e.stopPropagation(); onChange(values.filter(x => x !== v)); }} className="rounded-full p-0.5 text-zinc-500 hover:bg-zinc-200" aria-label={`Remove ${v}`}><X className="size-3" /></button>
-          </span>
-        ))}
-        <input ref={ref} value={text} placeholder={values.length ? "" : placeholder} className="min-w-32 flex-1 px-1 py-0.5 text-sm outline-none"
-          onChange={e => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
-          onKeyDown={e => {
-            if ((e.key === "Enter" || e.key === ",") && text.trim()) { e.preventDefault(); add(strict ? (matches[0] ?? "") : text); }
-            else if (e.key === "Backspace" && !text && values.length) onChange(values.slice(0, -1));
-            else if (e.key === "Escape") setOpen(false);
-          }} />
-      </div>
-      {open && matches.length > 0 && (
-        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 text-sm shadow-lg">
-          {matches.map(o => <button key={o} onMouseDown={e => { e.preventDefault(); add(o); }} className="block w-full px-3 py-1.5 text-left hover:bg-zinc-50">{o}</button>)}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ products */
 
 function ProductsCard({ c, members, products, sales, currency, onSort, onIds }: {

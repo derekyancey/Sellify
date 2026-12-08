@@ -7,7 +7,7 @@ import { addRedirect } from "../../lib/redirects";
 import { useAsync } from "../../lib/useAsync";
 import { normalizePath, normalizeTarget, parsePath, storeUrl } from "../../lib/urls";
 import type { Redirect } from "../../lib/types";
-import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td } from "../../components/ui";
+import { buttonClass, Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td } from "../../components/ui";
 import { downloadCsv } from "../Orders";
 
 interface ScanUrl { path: string; type: string; image: string | null; status: "same" | "redirect" | "missing" | "broken_redirect"; to: string | null }
@@ -50,7 +50,7 @@ export default function Redirects() {
     <>
       <PageHeader title="URL redirects" subtitle={<>Old links keep working. Your storefront uses Shopify's paths (<code>/products/…</code>, <code>/collections/…</code>, <code>/pages/…</code>, <code>/blogs/…</code>), so only URLs that moved need a redirect.</>}
         actions={<>
-          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium"><Upload className="size-4" />{busy === "csv" ? "Importing…" : "Import CSV"}
+          <label className={buttonClass("secondary", "cursor-pointer")}><Upload className="size-4" />{busy === "csv" ? "Importing…" : "Import CSV"}
             <input type="file" accept=".csv,text/csv" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importCsv(f); }} /></label>
           <Button variant="primary" onClick={() => setEditing({ path: "", target: "" })}><Plus className="size-4" />Create redirect</Button>
         </>} />

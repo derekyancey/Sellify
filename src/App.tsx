@@ -22,11 +22,13 @@ import Planned from "./pages/Planned";
 import Abandoned from "./pages/orders/Abandoned";
 import Collections from "./pages/products/Collections";
 import CollectionEditor from "./pages/products/CollectionEditor";
+import ProductEditor from "./pages/products/ProductEditor";
 import Inventory from "./pages/products/Inventory";
 import Segments from "./pages/customers/Segments";
 import Discounts from "./pages/Discounts";
 import Files from "./pages/content/Files";
 import Content from "./pages/content/Content";
+import ContentEditor from "./pages/content/ContentEditor";
 import Redirects from "./pages/content/Redirects";
 import Designer from "./pages/marketing/Designer";
 import Campaigns from "./pages/marketing/Campaigns";
@@ -78,6 +80,8 @@ function StoreRoutes() {
         <Route path="products/collections" element={<Collections />} />
         <Route path="products/collections/:id" element={<CollectionEditor />} />
         <Route path="products/inventory" element={<Inventory />} />
+        <Route path="products/new" element={<ProductEditor key="new" />} />
+        <Route path="products/:id" element={<ProductEditor />} />
         <Route path="customers" element={<Customers />} />
         <Route path="customers/segments" element={<Segments />} />
         <Route path="marketing" element={<Navigate to="campaigns" replace />} />
@@ -89,7 +93,9 @@ function StoreRoutes() {
         <Route path="content" element={<Navigate to="files" replace />} />
         <Route path="content/files" element={<Files />} />
         <Route path="content/blog" element={<Content key="articles" kind="articles" />} />
+        <Route path="content/blog/:id" element={<ContentEditor key="articles" kind="articles" />} />
         <Route path="content/pages" element={<Content key="pages" kind="pages" />} />
+        <Route path="content/pages/:id" element={<ContentEditor key="pages" kind="pages" />} />
         <Route path="content/redirects" element={<Redirects />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="finance" element={<Finance />} />

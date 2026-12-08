@@ -8,7 +8,7 @@ import { createOrder, list, ops, update } from "../lib/data";
 import { useAsync } from "../lib/useAsync";
 import { date, dateTime, money } from "../lib/format";
 import type { Address, FinancialStatus, FulfillmentStatus, LineItem, Order, PaymentProvider } from "../lib/types";
-import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, cx } from "../components/ui";
+import { buttonClass, Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, cx } from "../components/ui";
 
 const label = (s: string) => (s[0].toUpperCase() + s.slice(1)).replace(/_/g, " ");
 export const FinStatus = ({ s }: { s: FinancialStatus }) =>
@@ -96,7 +96,7 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
   return (
     <>
       <PageHeader title={drafts ? "Draft orders" : "Orders"} subtitle={drafts ? "Manual orders waiting for payment. Mark them paid once you've been paid." : `${data?.length ?? 0} total`} actions={<>
-        {!drafts && <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Upload className="size-4" />Import</Link>}
+        {!drafts && <Link to={sp("/import")} className={buttonClass()}><Upload className="size-4" />Import</Link>}
         <Button onClick={() => downloadCsv(`${storeSlug(s)}-orders.csv`, rows.map(o => ({ order: o.number, date: orderDate(o), customer: o.customerName, email: o.customerEmail, total: o.total, payment: o.financialStatus, provider: o.paymentProvider ?? "manual", paymentRef: o.paymentRef ?? "", fulfillment: o.fulfillmentStatus, items: o.items.map(i => `${i.quantity}x ${i.title}`).join("; ") })))}><Download className="size-4" />Export</Button>
         <Button variant="primary" onClick={() => setCreating(true)}><Plus className="size-4" />{drafts ? "Create draft" : "Create order"}</Button>
       </>} />

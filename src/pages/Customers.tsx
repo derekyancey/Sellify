@@ -7,7 +7,7 @@ import { create, list, update } from "../lib/data";
 import { useAsync } from "../lib/useAsync";
 import { date, money, num } from "../lib/format";
 import type { Customer } from "../lib/types";
-import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, cx } from "../components/ui";
+import { buttonClass, Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, cx } from "../components/ui";
 import { downloadCsv } from "./Orders";
 
 const PAGE = 100;
@@ -51,7 +51,7 @@ export default function Customers() {
   return (
     <>
       <PageHeader title="Customers" subtitle={`${num(data?.length ?? 0)} customers · ${num(subs)} email subscribers`} actions={<>
-        <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Upload className="size-4" />Import</Link>
+        <Link to={sp("/import")} className={buttonClass()}><Upload className="size-4" />Import</Link>
         <Button onClick={() => downloadCsv(`${storeSlug(s)}-${show === "subscribers" ? "subscribers" : "customers"}.csv`, rows.map(c => ({
           name: c.name, firstName: c.firstName ?? "", lastName: c.lastName ?? "", email: c.email ?? "", phone: c.phone ?? "",
           subscribed: c.acceptsMarketing ? "yes" : "no", sms: c.acceptsSms ? "yes" : "no", orders: c.ordersCount, spent: c.totalSpent, tags: (c.tags ?? []).join(", ") })))}>Export</Button>
