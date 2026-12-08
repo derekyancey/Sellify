@@ -14,7 +14,10 @@
  *     404 for products, pages and posts that don't exist, so search engines see what they saw on Shopify;
  *   - passes the storefront's own Appwrite reads, checkout calls and customer sign-in (emailed code) through
  *     /appwrite/v1, so the browser talks to this domain only (no Appwrite web platform needed for it), and
- *     keeps the customer's session in a cookie for this domain.
+ *     keeps the customer's session in a cookie for this domain;
+ *   - serves the store's public images and videos from /files/<bucket>/<id>/<view|preview>, cached at Cloudflare's
+ *     edge for a month, so visitors don't use Appwrite bandwidth. Appwrite file URLs in theme files, product data
+ *     and share tags are rewritten to that path on the way out (see toEdgeFiles).
  */
 
 const READ_TABLES = new Set(["products", "collections", "pages", "articles", "redirects"]);
@@ -29,6 +32,7 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     if (url.pathname.startsWith("/appwrite/v1/")) return appwriteProxy(request, url, env);
+    if (url.pathname.startsWith("/files/")) return fileProxy(request, url, env, ctx);
 
     // Theme files: the engine, theme JSON, templates, yancey.js and store settings.
     if (url.pathname === "/store.json") return storeJson(env);
@@ -92,7 +96,9 @@ async function themeFile(path, env, ctx) {
   if (!res) {
     const up = await fetch(src, { cf: { cacheTtl: Number(env.ASSET_TTL) || 300 } });
     if (!up.ok) return new Response("Not found", { status: 404 });
-    res = new Response(up.body, up);
+    const isJson = path.endsWith(".json");
+    res = new Response(isJson ? toEdgeFiles(await up.text(), env) : up.body, up);
+    if (isJson) res.headers.delete("Content-Length");
     res.headers.set("Cache-Control", `public, max-age=${Number(env.ASSET_TTL) || 300}`);
     for (const h of ["Set-Cookie", "Access-Control-Allow-Origin", "X-Robots-Tag"]) res.headers.delete(h);
     ctx.waitUntil(cache.put(key, res.clone()));
@@ -231,7 +237,8 @@ async function appwriteProxy(request, url, env) {
   const res = await fetch(env.APPWRITE_ENDPOINT + rest + url.search, {
     method: request.method, headers, body: request.method === "POST" ? await request.text() : undefined,
   });
-  const out = new Response(res.body, res);
+  const out = new Response(read && res.ok ? toEdgeFiles(await res.text(), env) : res.body, res);
+  if (read) out.headers.delete("Content-Length");
   out.headers.delete("Set-Cookie");
   out.headers.delete("X-Fallback-Cookies");
   out.headers.set("Cache-Control", "no-store");
@@ -244,6 +251,53 @@ async function appwriteProxy(request, url, env) {
     }
   }
   return out;
+}
+
+/** Appwrite file URLs (…/v1/storage/buckets/<b>/files/<id>/view|preview?project=…) -> this domain's /files/<b>/<id>/<kind>.
+ *  `base` makes them absolute (share tags); in theme and product JSON they stay relative to the page's own host. */
+const APPWRITE_FILE = /https?:(?:\\?\/){2}[\w.-]*appwrite\.io(?:\\?\/)v1(?:\\?\/)storage(?:\\?\/)buckets(?:\\?\/)([\w-]+)(?:\\?\/)files(?:\\?\/)([\w-]+)(?:\\?\/)(view|preview)(\?[^"'\s)<>\\]*)?/g;
+function toEdgeFiles(text, env, base = "") {
+  const bucket = env.FILES_BUCKET || "files";
+  return String(text).replace(APPWRITE_FILE, (m, b, id, kind, q = "") => {
+    if (b !== bucket) return m;
+    const keep = new URLSearchParams(q.replace(/&amp;/g, "&"));
+    keep.delete("project"); keep.delete("mode");
+    const qs = keep.toString();
+    const slash = m.includes("\\/") ? "\\/" : "/";
+    const path = ["", "files", b, id, kind].join(slash) + (qs ? "?" + qs : "");
+    return base ? base.replace(/\/$/, "") + path : path;
+  });
+}
+
+/* ---------------- Public images and videos: edge cache in front of Appwrite Storage ---------------- */
+
+const FILE_QUERY = new Set(["width", "height", "gravity", "quality", "output", "borderWidth", "borderColor", "borderRadius", "opacity", "rotation", "background"]);
+const FILE_TTL = 60 * 60 * 24 * 30;
+
+/** GET /files/<bucket>/<fileId>/<view|preview>: the files bucket's public files, cached for a month.
+ *  Only the one public bucket is reachable (never the private deliverables), and failures are never cached. */
+async function fileProxy(request, url, env, ctx) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+  const m = url.pathname.match(/^\/files\/([\w-]+)\/([\w-]{1,64})\/(view|preview)$/);
+  if (!m || m[1] !== (env.FILES_BUCKET || "files")) return new Response("Not found", { status: 404 });
+  const params = new URLSearchParams();
+  for (const k of [...url.searchParams.keys()].sort()) if (FILE_QUERY.has(k)) params.set(k, url.searchParams.get(k));
+  const qs = params.toString();
+  const key = new Request(`${url.origin}${url.pathname}${qs ? "?" + qs : ""}`);
+  const cache = caches.default;
+  // match() with the visitor's own request honours Range, which video needs.
+  const hit = await cache.match(request.headers.has("Range") ? new Request(key, { headers: { Range: request.headers.get("Range") } }) : key);
+  if (hit) return hit;
+
+  params.set("project", env.APPWRITE_PROJECT);
+  const up = await fetch(`${env.APPWRITE_ENDPOINT}/storage/buckets/${m[1]}/files/${m[2]}/${m[3]}?${params}`);
+  if (!up.ok) return new Response(up.status === 404 ? "Not found" : "Temporarily unavailable", { status: up.status === 404 ? 404 : 502, headers: { "Cache-Control": "no-store" } });
+  const res = new Response(up.body, up);
+  for (const h of ["Set-Cookie", "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "X-Appwrite-Project"]) res.headers.delete(h);
+  res.headers.set("Cache-Control", `public, max-age=${FILE_TTL}, s-maxage=${FILE_TTL}`);
+  res.headers.set("Accept-Ranges", "bytes");
+  if (request.method === "GET") ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
 }
 
 const json = (body, status) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -261,7 +315,7 @@ function injectMeta(res, meta = {}, url, env, ok) {
     `<meta property="og:type" content="${meta.type || "website"}">`,
     title && `<meta property="og:title" content="${attr(meta.title || title)}">`,
     meta.description && `<meta property="og:description" content="${attr(meta.description)}">`,
-    meta.image && `<meta property="og:image" content="${attr(meta.image)}">`,
+    meta.image && `<meta property="og:image" content="${attr(toEdgeFiles(meta.image, env, "https://" + env.CANONICAL_HOST))}">`,
     meta.image ? `<meta name="twitter:card" content="summary_large_image">` : `<meta name="twitter:card" content="summary">`,
     meta.price != null && `<meta property="og:price:amount" content="${attr(Number(meta.price).toFixed(2))}"><meta property="og:price:currency" content="USD">`,
     (!ok || meta.noindex || url.hostname !== env.CANONICAL_HOST) && `<meta name="robots" content="noindex">`,

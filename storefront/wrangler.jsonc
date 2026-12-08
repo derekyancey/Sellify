@@ -17,6 +17,7 @@
     "THEME_ID": "moonbear",
     "CURRENCY": "USD",
     "ASSET_ORIGIN": "https://realniggafoods.com",
-    "ASSET_TTL": "300"
+    "ASSET_TTL": "300",
+    "FILES_BUCKET": "files"
   }
 }
