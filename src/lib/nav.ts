@@ -42,6 +42,7 @@ export const NAV: NavGroup[] = [
     { to: "/discounts", label: "Discounts", icon: Percent },
     { to: "/content/files", label: "Content", icon: FileImage, children: [
       { to: "/content/files", label: "Files" },
+      { to: "/content/branding", label: "Branding" },
       { to: "/content/blog", label: "Blog posts" },
       { to: "/content/pages", label: "Pages" },
       { to: "/content/redirects", label: "URL redirects" },
