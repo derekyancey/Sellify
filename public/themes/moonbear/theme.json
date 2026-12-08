@@ -74,7 +74,7 @@
         { "title": "Avid Media Composer", "href": "/collections/avid-media-composer" } ] }
     ],
     "policies": [
-      { "title": "Privacy policy", "href": "/policies/privacy-policy" }, { "title": "Terms of service", "href": "/policies/terms-of-service" },
+      { "title": "Privacy policy", "href": "/policies/privacy-policy" }, { "title": "Terms of service", "href": "/policies/terms" },
       { "title": "Refund policy", "href": "/policies/refund-policy" }, { "title": "Shipping policy", "href": "/policies/shipping-policy" },
       { "title": "Contact information", "href": "/policies/contact-information" }
     ]
