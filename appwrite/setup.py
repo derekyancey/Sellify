@@ -154,6 +154,14 @@ SCHEMA = {
         "indexes": [("by_site_type", TablesDBIndexType.UNIQUE, ["siteId", "type"])],
     },
     # URL redirects, like Shopify's. Row IDs are derived from store + path, so each path has one redirect.
+    # Favicon, logos and the social-share image (public file URLs from the files bucket). One row per store;
+    # the storefront Worker reads it to put the icons and share tags into every page.
+    "branding": {
+        "public_read": True,
+        "columns": [S("siteId", 36, True), S("favicon", 2048), S("appleTouchIcon", 2048), S("logo", 2048), S("logoDark", 2048),
+                    S("ogImage", 2048), S("themeColor", 16), S("shareTitle", 255), S("shareDescription", 1024)],
+        "indexes": [("by_site", TablesDBIndexType.KEY, ["siteId"])],
+    },
     "redirects": {
         "public_read": True,  # storefronts follow them with Yancey.redirect()
         "columns": [S("siteId", 36, True), S("path", 512, True), S("target", 2048, True), S("source", 16)],
