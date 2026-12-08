@@ -9,7 +9,7 @@ import { Button, Card, ErrorBox, Field, Input, Loading, PageHeader, Textarea, cx
 
 interface SlotDef { key: BrandingSlot; label: string; where: string; spec: string; accept: string; dark?: boolean }
 const SLOTS: SlotDef[] = [
-  { key: "favicon", label: "Favicon", where: "Browser tabs, bookmarks and Google search results.", spec: "Square PNG, SVG or ICO, at least 512×512 px.", accept: "image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon" },
+  { key: "favicon", label: "Favicon", where: "Browser tabs, bookmarks and Google search results.", spec: "Square PNG or SVG, at least 512×512 px.", accept: "image/png,image/svg+xml" },
   { key: "appleTouchIcon", label: "Home-screen icon", where: "When someone adds your store to their iPhone or iPad home screen.", spec: "Square PNG, 180×180 px or larger, no transparency.", accept: "image/png" },
   { key: "logo", label: "Logo", where: "Emails, receipts and your theme's header.", spec: "PNG, SVG or WebP. Transparent background works best.", accept: "image/png,image/svg+xml,image/webp,image/jpeg" },
   { key: "logoDark", label: "Logo for dark backgrounds", where: "Used where the logo sits on a dark colour.", spec: "Same as the logo, in a light colour.", accept: "image/png,image/svg+xml,image/webp,image/jpeg", dark: true },
