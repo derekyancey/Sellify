@@ -1,9 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import {
-  Archive, ArchiveRestore, ChevronDown, ChevronLeft, ChevronUp, Copy, Eye, FileArchive, Globe, ImagePlus, Link2, Mail, Monitor,
-  Pencil, Plus, Smartphone, Store, Tag, Trash2, X, Zap,
-} from "lucide-react";
+import { Archive, ArchiveRestore, Copy, FileArchive, Globe, ImagePlus, Plus, Store, Tag, Trash2, X, Zap } from "lucide-react";
 import { useSite, useStorePath } from "../../context/Site";
 import { create, list, remove, update } from "../../lib/data";
 import { uploadDeliverable, uploadFile } from "../../lib/files";
@@ -14,7 +11,8 @@ import { fullTitle, orderDate, type Collection, type Order, type Product, type P
 import { isSmart, matchesRules, syncCollections } from "../../lib/collections";
 import { redirectMoved } from "../../lib/redirects";
 import { productPath, slug, storeUrl, uniqueHandle } from "../../lib/urls";
-import { Badge, Button, Card, ChipInput, ErrorBox, Input, Loading, Menu, Select, Textarea, buttonClass, cx } from "../../components/ui";
+import { Badge, Button, Card, ChipInput, ErrorBox, Input, Loading, Select, buttonClass, cx } from "../../components/ui";
+import { EditorHeader, EditorPage, EditorTitle, FieldBlock, Label, PreviewFrame, SaveBar, SeoCard, Section, Toggle, shareItems, useLeaveWarning, useToast, type PreviewMode } from "../../components/editor";
 import RichText from "../../components/RichText";
 
 export type Draft = Omit<Product, "$id" | "$createdAt" | "siteId"> & { $id?: string };
@@ -63,10 +61,10 @@ function Editor({ initial, products, collections, orders, ids, reload }: {
   const theme = useAsync(() => s.themeId ? loadTheme(s.themeId) : Promise.resolve(null), [s.themeId]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const toast = useToast();
   const [handleTouched, setHandleTouched] = useState(!!initial.handle);
   const [keepOldUrl, setKeepOldUrl] = useState(true);
-  const [preview, setPreview] = useState<"desktop" | "mobile" | null>(null);
+  const [preview, setPreview] = useState<PreviewMode | null>(null);
   const isNew = !p.$id;
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setP(x => ({ ...x, [k]: v }));
@@ -80,12 +78,7 @@ function Editor({ initial, products, collections, orders, ids, reload }: {
   const dirty = isNew || JSON.stringify(p) !== JSON.stringify(saved.p) || inManual.join() !== saved.inManual.join();
   const url = s.domain && !isNew ? storeUrl(s, productPath({ $id: p.$id!, title: p.title, handle: saved.p.handle || handle })) : null;
 
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2600); return () => clearTimeout(t); }, [toast]);
-  useEffect(() => {
-    if (!dirty || isNew && !p.title) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    addEventListener("beforeunload", warn); return () => removeEventListener("beforeunload", warn);
-  }, [dirty, isNew, p.title]);
+  useLeaveWarning(dirty && (!isNew || !!p.title));
 
   const leave = (to: string, state?: NavState) => {
     if (dirty && (!isNew || p.title) && !confirm("Leave this page? Your unsaved changes will be lost.")) return;
@@ -143,7 +136,7 @@ function Editor({ initial, products, collections, orders, ids, reload }: {
       await syncCollections(s.$id);
       const next = { ...d, handle, $id: id };
       setP(next); setSaved({ p: next, inManual: [...inManual].sort() }); setInManual(x => [...x].sort());
-      setToast(d.$id ? "Product saved" : "Product created");
+      toast.show(d.$id ? "Product saved" : "Product created");
       await reload();
       if (!d.$id) nav(sp(`/products/${id}`), { replace: true, state: { ids: [id, ...ids] } });
     } catch (e: any) { setErr(e.message); }
@@ -159,7 +152,6 @@ function Editor({ initial, products, collections, orders, ids, reload }: {
     const { $id: _id, handle: _h, externalId: _e, source: _s, ...rest } = p;
     leave(sp("/products/new"), { ids, copy: { ...rest, title: `Copy of ${p.title}`, status: "draft", variants: vs.map(v => ({ ...v, id: newVariant().id })) } });
   };
-  const copy = async (text: string, msg: string) => { try { await navigator.clipboard.writeText(text); setToast(msg); } catch { prompt("Copy this:", text); } };
 
   const asProduct = { ...p, $id: p.$id ?? "", $createdAt: "", siteId: s.$id, price: Math.min(...vs.map(v => v.price)),
     inventory: vs.reduce((t, v) => t + Math.max(0, v.inventory || 0), 0) } as Product;
@@ -169,63 +161,25 @@ function Editor({ initial, products, collections, orders, ids, reload }: {
     return { types: uniq(products.map(x => x.productType)), vendors: uniq(products.map(x => x.vendor)), tags: uniq(products.flatMap(x => x.tags ?? [])) };
   }, [products]);
 
-  const shareItems = [
-    { label: "Copy link", icon: <Link2 />, onClick: () => url && copy(url, "Link copied"), disabled: !url },
-    { label: "Email", icon: <Mail />, href: url ? `mailto:?subject=${encodeURIComponent(fullTitle(p))}&body=${encodeURIComponent(url)}` : undefined, disabled: !url },
-    { label: "Post on X", icon: <ShareGlyph>𝕏</ShareGlyph>, href: url ? `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(fullTitle(p))}` : undefined, disabled: !url },
-    { label: "Share on Facebook", icon: <ShareGlyph>f</ShareGlyph>, href: url ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` : undefined, disabled: !url },
-    { label: "Pin on Pinterest", icon: <ShareGlyph>P</ShareGlyph>, disabled: !url,
-      href: url ? `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(url)}&media=${encodeURIComponent(imgs[0]?.src ?? "")}&description=${encodeURIComponent(fullTitle(p))}` : undefined },
-  ];
   const noUrlHint = isNew ? "Save the product first" : !s.domain ? "Add a URL in store settings first" : undefined;
 
   return (
-    <div className="mx-auto max-w-[1000px] pb-10">
-      {/* Contextual save bar, like Shopify's */}
-      {dirty && (
-        <div className="sticky top-14 z-30 mb-4 flex items-center gap-3 rounded-2xl bg-zinc-900 py-2 pl-4 pr-2 text-white shadow-lg ring-1 ring-black/10 lg:top-3">
-          <span className="flex items-center gap-2 text-sm font-medium"><span className="size-2 rounded-full bg-amber-400" />{isNew ? "Unsaved product" : "Unsaved changes"}</span>
-          <div className="ml-auto flex gap-2">
-            <button onClick={discard} className="rounded-full px-3.5 py-1.5 text-sm font-medium text-zinc-200 ring-1 ring-white/20 hover:bg-white/10">Discard</button>
-            <button onClick={() => save()} disabled={busy} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-zinc-900 shadow hover:bg-zinc-100 disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>
-          </div>
-        </div>
-      )}
-
-      {/* Breadcrumb + actions */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button onClick={back} className="grid size-8 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-[0_1px_1px_rgba(0,0,0,0.05)] hover:bg-zinc-50" aria-label="Back to products"><ChevronLeft className="size-4" /></button>
-        <button onClick={back} className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-900"><Tag className="size-4" />Products</button>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Menu label="View as" icon={<Eye className="size-4" />} chevron={false} items={s.themeId ? [
-            { label: "Desktop preview", icon: <Monitor />, onClick: () => setPreview("desktop"), disabled: isNew, hint: isNew ? "Save the product first" : theme.data?.name ? `${theme.data.name} theme` : undefined },
-            { label: "Mobile preview", icon: <Smartphone />, onClick: () => setPreview("mobile"), disabled: isNew },
-            { label: "Shopper on your store", icon: <Globe />, href: url ?? undefined, disabled: !url, hint: noUrlHint },
-          ] : [
-            { label: "Shopper on your store", icon: <Globe />, href: url ?? undefined, disabled: !url, hint: noUrlHint },
-            { label: "Theme preview", icon: <Monitor />, disabled: true, hint: "Pick a theme under Online store → Themes" },
-          ]} />
-          {url ? <a href={url} target="_blank" rel="noreferrer" className={buttonClass()} title={p.status === "draft" || p.status === "archived" ? "Shoppers can't see this product until it's Active or Unlisted" : url}>View</a>
-            : <button disabled className={buttonClass()} title={noUrlHint}>View</button>}
-          <Menu label="Share" items={shareItems} />
-          <Menu label="More actions" items={[
-            { label: "Duplicate", icon: <Copy />, onClick: duplicate, disabled: isNew },
-            p.status === "archived"
-              ? { label: "Unarchive", icon: <ArchiveRestore />, onClick: () => save({ status: "draft" }), disabled: isNew, hint: "Moves it back to Draft" }
-              : { label: "Archive product", icon: <Archive />, onClick: () => save({ status: "archived" }), disabled: isNew, hint: "Hides it everywhere, keeps its history" },
-            { label: "Copy product ID", icon: <Copy />, onClick: () => p.$id && copy(p.$id, "Product ID copied"), disabled: isNew },
-            { label: "Delete product", icon: <Trash2 />, onClick: del, danger: true, disabled: isNew },
-          ]} />
-          <div className="flex overflow-hidden rounded-full border border-zinc-200 bg-white shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
-            <button disabled={!prevId} onClick={() => prevId && leave(sp(`/products/${prevId}`), { ids })} className="grid h-8 w-8 place-items-center text-zinc-700 hover:bg-zinc-50 disabled:text-zinc-300 disabled:hover:bg-transparent" aria-label="Previous product" title="Previous product"><ChevronUp className="size-4" /></button>
-            <button disabled={!nextId} onClick={() => nextId && leave(sp(`/products/${nextId}`), { ids })} className="grid h-8 w-8 place-items-center border-l border-zinc-200 text-zinc-700 hover:bg-zinc-50 disabled:text-zinc-300 disabled:hover:bg-transparent" aria-label="Next product" title="Next product"><ChevronDown className="size-4" /></button>
-          </div>
-        </div>
-      </div>
-      <div className="mb-5 mt-3 flex flex-wrap items-center gap-2.5">
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900">{isNew ? (p.title || "Add product") : saved.p.title}</h1>
-        {!isNew && <Badge tone={statusTone(saved.p.status)}>{STATUS[saved.p.status]}</Badge>}
-      </div>
+    <EditorPage>
+      {dirty && <SaveBar label={isNew ? "Unsaved product" : "Unsaved changes"} busy={busy} onDiscard={discard} onSave={() => save()} />}
+      <EditorHeader crumb="Products" crumbIcon={<Tag />} onBack={back} noun="product" url={url} unavailable={noUrlHint}
+        viewTitle={p.status === "draft" || p.status === "archived" ? "Shoppers can't see this product until it's Active or Unlisted" : undefined}
+        themeName={s.themeId ? theme.data?.name ?? null : undefined} canPreview={!isNew} onPreview={setPreview}
+        share={shareItems(url, fullTitle(p), toast.copy, imgs[0]?.src)}
+        more={[
+          { label: "Duplicate", icon: <Copy />, onClick: duplicate, disabled: isNew },
+          p.status === "archived"
+            ? { label: "Unarchive", icon: <ArchiveRestore />, onClick: () => save({ status: "draft" }), disabled: isNew, hint: "Moves it back to Draft" }
+            : { label: "Archive product", icon: <Archive />, onClick: () => save({ status: "archived" }), disabled: isNew, hint: "Hides it everywhere, keeps its history" },
+          { label: "Copy product ID", icon: <Copy />, onClick: () => p.$id && toast.copy(p.$id, "Product ID copied"), disabled: isNew },
+          { label: "Delete product", icon: <Trash2 />, onClick: del, danger: true, disabled: isNew },
+        ]}
+        onPrev={prevId ? () => leave(sp(`/products/${prevId}`), { ids }) : null} onNext={nextId ? () => leave(sp(`/products/${nextId}`), { ids }) : null} />
+      <EditorTitle badge={!isNew && <Badge tone={statusTone(saved.p.status)}>{STATUS[saved.p.status]}</Badge>}>{isNew ? (p.title || "Add product") : saved.p.title}</EditorTitle>
 
       {err && <div className="mb-4"><ErrorBox error={err} /></div>}
       {p.source === "shopify" && <p className="mb-4 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-100">Imported from Shopify (handle <code>{saved.p.handle}</code>). Re-importing a newer export overwrites these fields, except a title you've split into title and subtitle.</p>}
@@ -237,11 +191,10 @@ function Editor({ initial, products, collections, orders, ids, reload }: {
             <div className="space-y-4">
               <Label text="Title"><Input value={p.title} onChange={e => setP(x => ({ ...x, title: e.target.value, handle: handleTouched ? x.handle : "" }))} placeholder="Short sleeve t-shirt" autoFocus={isNew} /></Label>
               <Label text="Subtitle" hint="Shown under the title in small type."><Input value={p.subtitle ?? ""} onChange={e => set("subtitle", e.target.value)} placeholder="e.g. Title Presets" /></Label>
-              <div>
-                <div className="mb-1.5 text-sm font-medium text-zinc-800">Description</div>
+              <FieldBlock text="Description">
                 <RichText value={p.description ?? ""} onChange={html => set("description", html)} placeholder="Describe the product…"
                   onUploadImage={async f => (await uploadFile(s.$id, f)).url} />
-              </div>
+              </FieldBlock>
             </div>
           </Card>
 
@@ -316,8 +269,9 @@ function Editor({ initial, products, collections, orders, ids, reload }: {
             </div>
           </Card>
 
-          <SeoCard p={p} s={s} handle={handle} forceOpen={handleChanged}
-            onHandle={v => { setHandleTouched(true); set("handle", v); }} onSeo={(k, v) => set(k, v)}>
+          <SeoCard siteName={s.name} url={storeUrl(s, productPath({ $id: "", title: p.title, handle }))} prefix="/products/" handle={handle} handleValue={p.handle ?? ""}
+            onHandle={v => { setHandleTouched(true); set("handle", v); }} title={p.seoTitle ?? ""} titleFallback={fullTitle(p)} onTitle={v => set("seoTitle", v)}
+            description={p.seoDescription ?? ""} bodyHtml={p.description ?? ""} onDescription={v => set("seoDescription", v)} forceOpen={handleChanged} noun="product">
             {handleChanged && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={keepOldUrl} onChange={e => setKeepOldUrl(e.target.checked)} />
               Redirect <code>/products/{saved.p.handle}</code> to the new URL (keeps links and search rankings)</label>}
           </SeoCard>
@@ -399,30 +353,12 @@ function Editor({ initial, products, collections, orders, ids, reload }: {
         <PreviewFrame mode={preview} setMode={setPreview} src={previewUrl(s.themeId, s, productPath({ $id: p.$id, title: saved.p.title, handle: saved.p.handle || handle }), saved.p.templateSuffix ?? "")}
           dirty={dirty} />
       )}
-      {toast && <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white shadow-xl">{toast}</div>}
-    </div>
+      {toast.el}
+    </EditorPage>
   );
 }
 
 /* ------------------------------------------------------------------ pieces */
-
-function Label({ text, hint, children }: { text: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <label className="block text-sm">
-      <span className="mb-1.5 block font-medium text-zinc-800">{text}</span>
-      {children}
-      {hint && <span className="mt-1 block text-xs text-zinc-500">{hint}</span>}
-    </label>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="p-4"><h3 className="mb-2.5 text-sm font-semibold text-zinc-900">{title}</h3>{children}</section>;
-}
-
-function ShareGlyph({ children }: { children: ReactNode }) {
-  return <span className="grid size-4 place-items-center text-[12px] font-bold leading-none">{children}</span>;
-}
 
 function Channel({ icon, name, on, note }: { icon: ReactNode; name: string; on: boolean; note?: string }) {
   return (
@@ -431,18 +367,6 @@ function Channel({ icon, name, on, note }: { icon: ReactNode; name: string; on: 
       {note && <span className="text-xs text-zinc-500">{note}</span>}
       <span className={cx("size-2 rounded-full", on ? "bg-emerald-500" : "bg-zinc-300")} title={on ? "Published" : "Not published"} />
     </li>
-  );
-}
-
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange(v: boolean): void; label: string }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-zinc-700">
-      {label}
-      <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-        className={cx("relative h-5 w-9 rounded-full transition", checked ? "bg-zinc-900" : "bg-zinc-300")}>
-        <span className={cx("absolute top-0.5 size-4 rounded-full bg-white shadow transition-all", checked ? "left-[18px]" : "left-0.5")} />
-      </button>
-    </label>
   );
 }
 
@@ -539,66 +463,6 @@ function Sales({ productId, orders, currency }: { productId: string; orders: Ord
         </ul>
       )}
     </Section>
-  );
-}
-
-function SeoCard({ p, s, handle, forceOpen, onHandle, onSeo, children }: {
-  p: Draft; s: Site; handle: string; forceOpen: boolean; onHandle(v: string): void; onSeo(k: "seoTitle" | "seoDescription", v: string): void; children?: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const shown = open || forceOpen;
-  const title = p.seoTitle || fullTitle(p) || "Product title";
-  const plain = (p.description ?? "").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
-  const desc = p.seoDescription || plain.slice(0, 160);
-  const url = storeUrl(s, productPath({ $id: "", title: p.title, handle }));
-  return (
-    <Card title="Search engine listing" actions={!shown && <button onClick={() => setOpen(true)} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100" aria-label="Edit search engine listing"><Pencil className="size-4" /></button>}>
-      <div className="rounded-xl bg-zinc-50 p-3">
-        <div className="truncate text-xs text-zinc-600">{s.name} · <span className="text-zinc-500">{url}</span></div>
-        <div className="mt-0.5 truncate text-[17px] leading-snug text-[#1a0dab]">{title}</div>
-        <div className="mt-0.5 line-clamp-2 text-[13px] text-zinc-600">{desc || "Add a description to see how this product might appear in search results."}</div>
-      </div>
-      {shown && (
-        <div className="mt-4 space-y-3">
-          <Label text="Page title" hint={`${(p.seoTitle || fullTitle(p)).length} of 70 characters used`}><Input value={p.seoTitle ?? ""} onChange={e => onSeo("seoTitle", e.target.value)} placeholder={fullTitle(p)} /></Label>
-          <Label text="Meta description" hint={`${(p.seoDescription ?? "").length} of 160 characters used`}><Textarea rows={3} value={p.seoDescription ?? ""} onChange={e => onSeo("seoDescription", e.target.value)} placeholder={plain.slice(0, 160)} /></Label>
-          <Label text="URL handle" hint="The same path as on Shopify.">
-            <div className="flex items-center overflow-hidden rounded-xl border border-zinc-300 bg-white focus-within:border-zinc-900 focus-within:ring-1 focus-within:ring-zinc-900">
-              <span className="border-r border-zinc-200 bg-zinc-50 px-3 py-[7px] font-mono text-xs text-zinc-500">/products/</span>
-              <input className="min-w-0 flex-1 px-3 py-[7px] font-mono text-sm outline-none" value={p.handle ?? ""} placeholder={handle}
-                onChange={e => onHandle(e.target.value)} onBlur={() => p.handle && onHandle(slug(p.handle))} />
-            </div>
-          </Label>
-          {children}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function PreviewFrame({ mode, setMode, src, dirty }: { mode: "desktop" | "mobile"; setMode(m: "desktop" | "mobile" | null): void; src: string; dirty: boolean }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMode(null); };
-    addEventListener("keydown", esc); return () => removeEventListener("keydown", esc);
-  }, [setMode]);
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-zinc-900/80 p-3 backdrop-blur-sm sm:p-6" onMouseDown={() => setMode(null)}>
-      <div className="mx-auto mb-3 flex w-full max-w-6xl items-center gap-2" onMouseDown={e => e.stopPropagation()}>
-        <div className="flex rounded-full bg-white/10 p-1">
-          {(["desktop", "mobile"] as const).map(m => (
-            <button key={m} onClick={() => setMode(m)} className={cx("flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium", mode === m ? "bg-white text-zinc-900" : "text-zinc-200 hover:text-white")}>
-              {m === "desktop" ? <Monitor className="size-4" /> : <Smartphone className="size-4" />}{m === "desktop" ? "Desktop" : "Mobile"}
-            </button>
-          ))}
-        </div>
-        {dirty && <span className="text-xs text-amber-300">Showing the last saved version</span>}
-        <a href={src} target="_blank" rel="noreferrer" className="ml-auto rounded-full px-3 py-1 text-sm font-medium text-zinc-200 ring-1 ring-white/20 hover:bg-white/10">Open in new tab</a>
-        <button onClick={() => setMode(null)} className="grid size-8 place-items-center rounded-full bg-white text-zinc-900" aria-label="Close preview"><X className="size-4" /></button>
-      </div>
-      <div className="mx-auto flex min-h-0 w-full flex-1 justify-center" onMouseDown={e => e.stopPropagation()}>
-        <iframe title="Product preview" src={src} className={cx("h-full rounded-2xl bg-white shadow-2xl transition-all", mode === "mobile" ? "w-[390px] max-w-full" : "w-full max-w-6xl")} />
-      </div>
-    </div>
   );
 }
 
