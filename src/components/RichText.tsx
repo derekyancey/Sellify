@@ -33,8 +33,8 @@ const safeUrl = (u: string | null) => {
 };
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
-export default function RichText({ value, onChange, placeholder, onUploadImage, minHeight = 220 }: {
-  value: string; onChange(html: string): void; placeholder?: string; onUploadImage?(file: File): Promise<string>; minHeight?: number;
+export default function RichText({ value, onChange, placeholder, onUploadImage, minHeight = 220, label = "Description" }: {
+  label?: string; value: string; onChange(html: string): void; placeholder?: string; onUploadImage?(file: File): Promise<string>; minHeight?: number;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const emitted = useRef<string | null>(null);   // the last HTML we reported, so our own edits aren't written back
@@ -190,10 +190,10 @@ export default function RichText({ value, onChange, placeholder, onUploadImage, 
         </button>
       </div>
       {source && (
-        <textarea value={value} onChange={e => onChange(e.target.value)} spellCheck={false} aria-label="Description HTML"
+        <textarea value={value} onChange={e => onChange(e.target.value)} spellCheck={false} aria-label={`${label} HTML`}
           className="block w-full resize-y bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100 outline-none" style={{ minHeight: Math.max(height, minHeight) }} />
       )}
-      <iframe ref={frame} title="Description editor" sandbox="allow-same-origin" srcDoc="<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>"
+      <iframe ref={frame} title={`${label} editor`} sandbox="allow-same-origin" srcDoc="<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>"
         onLoad={onLoad} className={cx("block w-full bg-white", source && "hidden")} style={{ height }} />
     </div>
   );

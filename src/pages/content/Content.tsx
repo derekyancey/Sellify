@@ -7,6 +7,8 @@ import { redirectMoved } from "../../lib/redirects";
 import { useAsync } from "../../lib/useAsync";
 import { articlePath, pagePath, slug, storeUrl, uniqueHandle } from "../../lib/urls";
 import type { Article, Page } from "../../lib/types";
+import { uploadFile } from "../../lib/files";
+import RichText from "../../components/RichText";
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, Textarea } from "../../components/ui";
 
 type Kind = "articles" | "pages";
@@ -112,6 +114,7 @@ function Editor({ kind, initial, all, onClose, onSaved }: { kind: Kind; initial:
       onSaved();
     } catch (e: any) { setErr(e.message); setBusy(false); }
   };
+  const upload = async (f: File) => (await uploadFile(s.$id, f)).url;
   const del = async () => {
     if (!initial.$id || !confirm(`Delete "${initial.title}"? Its URL will stop working unless you add a redirect.`)) return;
     await remove(kind, initial.$id); onSaved();
@@ -123,9 +126,13 @@ function Editor({ kind, initial, all, onClose, onSaved }: { kind: Kind; initial:
       {err && <ErrorBox error={err} />}
       {initial.source === "shopify" && <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">Imported from Shopify. Importing again overwrites these fields.</p>}
       <Field label="Title"><Input value={r.title ?? ""} onChange={e => setR(x => ({ ...x, title: e.target.value, handle: handleTouched ? x.handle : "" }))} /></Field>
-      <Field label="Content" hint="HTML."><Textarea rows={12} className="font-mono text-xs" value={r.bodyHtml ?? ""} onChange={e => set("bodyHtml", e.target.value)} /></Field>
+      {/* Not a <Field>: a label around the editor would forward clicks to its first toolbar button. */}
+      <div className="text-sm"><div className="mb-1.5 font-medium text-zinc-800">Content</div>
+        <RichText value={r.bodyHtml ?? ""} onChange={html => set("bodyHtml", html)} placeholder={art ? "Write your post…" : "Write your page…"} minHeight={260} onUploadImage={upload} label="Content" /></div>
       {art && <>
-        <Field label="Excerpt" hint="Shown in blog listings. HTML."><Textarea rows={2} value={a.summaryHtml ?? ""} onChange={e => set("summaryHtml", e.target.value)} /></Field>
+        <div className="text-sm"><div className="mb-1.5 font-medium text-zinc-800">Excerpt</div>
+          <RichText value={a.summaryHtml ?? ""} onChange={html => set("summaryHtml", html)} placeholder="A short summary for blog listings…" minHeight={90} onUploadImage={upload} label="Excerpt" />
+          <span className="mt-1 block text-xs text-zinc-500">Shown in blog listings.</span></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Blog handle" hint="/blogs/{this}"><Input value={a.blogHandle ?? ""} onChange={e => set("blogHandle", e.target.value)} /></Field>
           <Field label="Blog title"><Input value={a.blogTitle ?? ""} onChange={e => set("blogTitle", e.target.value)} /></Field>
