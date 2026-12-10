@@ -217,7 +217,7 @@
     var p = ctx.product;
     if (!p) return "";
     var picker = ctx.pickerShown ? "" : variantPicker(p);
-    return picker + '<div class="buy-buttons"><button type="button" class="btn btn--primary btn--atc" data-add="' + attr(p.$id) + '">' + icon("cart") + "<span>Add to cart</span></button></div>";
+    return picker + '<div class="buy-buttons"><button type="button" class="btn btn--primary btn--atc" data-add="' + attr(p.$id) + '">' + icon("cart") + "<span>Add to cart</span></button>" + '<button type="button" class="btn btn--secondary btn--buynow" data-buynow="' + attr(p.$id) + '">Buy now</button></div>';
   }
 
   function variantPicker(p) {
@@ -367,6 +367,11 @@
     return '<div class="drawer-backdrop" data-close></div><aside class="cart-drawer scheme-1 scheme" data-drawer="cart" aria-label="Cart"><div class="cart-drawer__head"><h2>Cart</h2><button type="button" class="hdr-icon" data-close aria-label="Close">' + icon("close") + '</button></div><div class="cart-drawer__body" data-cart-body></div></aside>' +
       '<div class="search-panel scheme-1 scheme" data-drawer="search"><div class="page-width"><input type="search" placeholder="Search" aria-label="Search" data-search><button type="button" class="hdr-icon" data-close aria-label="Close">' + icon("close") + '</button></div><div class="page-width search-results" data-search-results></div></div>';
   }
+  var paypalOn;
+  function paypalEnabled() {
+    if (!paypalOn) paypalOn = (window.Yancey && Yancey.config ? Yancey.config() : Promise.resolve({})).then(function (c) { return !!(c && c.paypal); }, function () { return false; });
+    return paypalOn;
+  }
   async function renderCart() {
     var body = document.querySelector("[data-cart-body]");
     if (!body || !window.Yancey) return;
@@ -383,7 +388,9 @@
       return '<div class="cart-line">' + (img ? '<img src="' + attr(img.src) + '" alt="">' : "<span></span>") + '<div><div class="cart-line__title">' + esc(p.title) + "</div>" + (v && v.title !== "Default Title" ? '<div class="cart-line__variant">' + esc(v.title) + "</div>" : "") +
         '<div class="cart-line__qty"><button type="button" data-qty="' + attr(it.productId) + '" data-v="' + attr(it.variantId || "") + '" data-n="' + (it.quantity - 1) + '">−</button><span>' + it.quantity + '</span><button type="button" data-qty="' + attr(it.productId) + '" data-v="' + attr(it.variantId || "") + '" data-n="' + (it.quantity + 1) + '">+</button></div></div><div>' + money(price * it.quantity) + "</div></div>";
     }).join("");
-    body.innerHTML = rows + '<div class="cart-total"><span>Estimated total</span><strong>' + money(total) + '</strong></div><input class="cart-discount" placeholder="Discount code" data-discount><button type="button" class="btn btn--primary btn--block" data-checkout="stripe">Check out</button><button type="button" class="btn btn--secondary btn--block" data-checkout="paypal">PayPal</button><p class="cart-error" data-cart-error></p>';
+    body.innerHTML = rows + '<div class="cart-total"><span>Estimated total</span><strong>' + money(total) + '</strong></div><input class="cart-discount" placeholder="Discount code" data-discount><button type="button" class="btn btn--primary btn--block" data-checkout="stripe">Check out</button><button type="button" class="btn btn--secondary btn--block" data-checkout="paypal" style="display:none">PayPal</button><p class="cart-error" data-cart-error></p>';
+    // PayPal only shows once the store has PayPal keys (checkout /config says so).
+    paypalEnabled().then(function (on) { var b = body.querySelector('[data-checkout="paypal"]'); if (b && on) b.style.display = ""; });
   }
 
   /* ---------------- interactions ---------------- */
@@ -412,6 +419,15 @@
         Yancey.cart.add(t.dataset.add, 1, (ctx.product.variants || []).length ? vid : undefined);
         t.classList.add("is-added"); setTimeout(function () { t.classList.remove("is-added"); }, 1200);
         openDrawer("cart");
+        return;
+      }
+      if (t.dataset.buynow) {
+        if (!window.Yancey) return;
+        var bvs = (ctx.product && ctx.product.variants) || [];
+        var bid = ctx.variant ? ctx.variant.id : bvs.length ? bvs[0].id : undefined;
+        t.disabled = true;
+        try { await Yancey.checkout("stripe", { items: [{ productId: t.dataset.buynow, quantity: 1, variantId: bid || undefined }] }); }
+        catch (x) { t.disabled = false; alert(x.message); }
         return;
       }
       if (t.dataset.qty) { Yancey.cart.setQuantity(t.dataset.qty, Number(t.dataset.n), t.dataset.v || undefined); renderCart(); return; }
