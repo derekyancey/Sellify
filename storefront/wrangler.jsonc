@@ -17,6 +17,12 @@
     "THEME_ID": "moonbear",
     "CURRENCY": "USD",
     "ASSET_ORIGIN": "https://realniggafoods.com",
-    "ASSET_TTL": "300"
+    "ASSET_TTL": "300",
+    // Ad tracking: paste your IDs, then redeploy. Empty means that platform is off.
+    "META_PIXEL_ID": "",
+    "TIKTOK_PIXEL_ID": "",
+    "GA4_ID": "",
+    "GOOGLE_ADS_ID": "",
+    "GOOGLE_ADS_PURCHASE_LABEL": ""
   }
 }

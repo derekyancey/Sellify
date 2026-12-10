@@ -647,6 +647,7 @@
       currency: store.currency || "USD", basePath: store.basePath || "/", yancey: params.get("yancey") || store.yancey || new URL("../../yancey.js", me.src).href,
       successUrl: store.successUrl,
     };
+    if (store.tracking) loadScript(new URL("tracking.js", me.src).href).catch(function () {});
     applyTheme(theme);
     if (cfg.project && cfg.site) await loadScript(cfg.yancey, { endpoint: cfg.endpoint, project: cfg.project, site: cfg.site, successUrl: cfg.successUrl }).catch(function () {});
 
@@ -706,6 +707,8 @@
     if (!hasStore()) app.insertAdjacentHTML("afterbegin", '<div class="preview-bar">Preview without store data: open it from Sellify (Online store → Themes) to see your products.</div>');
     wire(ctx);
     renderCart();
+    window.__mbPage = { type: r.type, product: ctx.product, ctx: ctx };
+    window.dispatchEvent(new CustomEvent("mb:page", { detail: window.__mbPage }));
     if (r.type === "cart") openDrawer("cart");
     if (ctx.account) accountPage(document.querySelector("[data-account]"));
     document.body.classList.add("is-ready");

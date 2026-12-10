@@ -102,7 +102,8 @@ async function themeFile(path, env, ctx) {
 }
 
 function storeJson(env) {
-  return json({ endpoint: "/appwrite/v1", project: env.APPWRITE_PROJECT, site: env.SITE_ID, currency: env.CURRENCY || "USD", successUrl: "/?checkout=success" }, 200);
+  return json({ endpoint: "/appwrite/v1", project: env.APPWRITE_PROJECT, site: env.SITE_ID, currency: env.CURRENCY || "USD", successUrl: "/?checkout=success",
+    tracking: { meta: env.META_PIXEL_ID || "", tiktok: env.TIKTOK_PIXEL_ID || "", ga4: env.GA4_ID || "", ads: env.GOOGLE_ADS_ID || "", adsLabel: env.GOOGLE_ADS_PURCHASE_LABEL || "" } }, 200);
 }
 
 /* ---------------- routes ---------------- */
