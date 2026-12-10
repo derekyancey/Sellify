@@ -19,7 +19,7 @@
     "ASSET_ORIGIN": "https://realniggafoods.com",
     "ASSET_TTL": "300",
     // Ad tracking: paste your IDs, then redeploy. Empty means that platform is off.
-    "META_PIXEL_ID": "",
+    "META_PIXEL_ID": "1200103610445216",
     "TIKTOK_PIXEL_ID": "",
     "GA4_ID": "",
     "GOOGLE_ADS_ID": "",
