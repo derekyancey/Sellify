@@ -25,6 +25,7 @@ import CollectionEditor from "./pages/products/CollectionEditor";
 import Inventory from "./pages/products/Inventory";
 import Segments from "./pages/customers/Segments";
 import Discounts from "./pages/Discounts";
+import Branding from "./pages/content/Branding";
 import Files from "./pages/content/Files";
 import Content from "./pages/content/Content";
 import Redirects from "./pages/content/Redirects";
@@ -88,6 +89,7 @@ function StoreRoutes() {
         <Route path="discounts" element={<Discounts />} />
         <Route path="content" element={<Navigate to="files" replace />} />
         <Route path="content/files" element={<Files />} />
+        <Route path="content/branding" element={<Branding />} />
         <Route path="content/blog" element={<Content key="articles" kind="articles" />} />
         <Route path="content/pages" element={<Content key="pages" kind="pages" />} />
         <Route path="content/redirects" element={<Redirects />} />

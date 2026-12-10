@@ -210,6 +210,16 @@ export interface Checkout extends Base {
   recoveryEmailedAt?: string;
 }
 
+/** How a store shows up across the web: icons, logos and the default social-share card. One row per store. Public-read, since the storefront Worker reads it. */
+export const BRANDING_SLOTS = ["favicon", "appleTouchIcon", "logo", "logoDark", "ogImage"] as const;
+export type BrandingSlot = typeof BRANDING_SLOTS[number];
+export interface Branding extends Base, Partial<Record<BrandingSlot, string>> {
+  siteId: string;
+  themeColor?: string;          // browser toolbar colour on mobile, e.g. #111827
+  shareTitle?: string;          // default title when a page is shared and has none of its own
+  shareDescription?: string;    // default description for search results and social cards
+}
+
 /** A URL redirect, like Shopify's (Online Store → Navigation → URL redirects). `path` is normalised (see lib/urls.ts). */
 export interface Redirect extends Base {
   siteId: string;
@@ -251,10 +261,10 @@ export interface Page extends Base {
 }
 
 export type TableName = "sites" | "products" | "orders" | "customers" | "collections" | "discounts" | "segments" | "templates" | "campaigns" | "checkouts" | "automations"
-  | "redirects" | "articles" | "pages" | "downloads";
+  | "redirects" | "articles" | "pages" | "downloads" | "branding";
 interface TableMap {
   sites: Site; products: Product; orders: Order; customers: Customer; collections: Collection; discounts: Discount;
   segments: Segment; templates: EmailTemplate; campaigns: Campaign; checkouts: Checkout; automations: Automation;
-  redirects: Redirect; articles: Article; pages: Page; downloads: Download;
+  redirects: Redirect; articles: Article; pages: Page; downloads: Download; branding: Branding;
 }
 export type RowOf<T extends TableName> = TableMap[T];

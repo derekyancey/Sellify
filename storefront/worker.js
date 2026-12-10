@@ -54,8 +54,9 @@ export default {
       if (target) return Response.redirect(new URL(target, url).toString(), 301);
     }
 
+    const branding = await db.one("branding", [], ["favicon", "appleTouchIcon", "ogImage", "themeColor", "shareTitle", "shareDescription"]).catch(() => null);
     const shell = new Response(INDEX_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-    const html = injectMeta(shell, found.meta, url, env, found.ok);
+    const html = injectMeta(shell, found.meta, url, env, found.ok, branding || {});
     const headers = new Headers(html.headers);
     headers.set("Cache-Control", "public, max-age=0, must-revalidate");
     return new Response(html.body, { status: found.ok ? 200 : 404, headers });
@@ -323,16 +324,22 @@ const json = (body, status) => new Response(JSON.stringify(body), { status, head
 
 /* ---------------- HTML head ---------------- */
 
-function injectMeta(res, meta = {}, url, env, ok) {
+function injectMeta(res, meta = {}, url, env, ok, brand = {}) {
   const store = env.STORE_NAME;
   const title = !ok ? `404 Not Found – ${store}` : meta.title ? `${meta.title} – ${store}` : null;
   const canonical = `https://${env.CANONICAL_HOST}${meta.canonical || (url.pathname === "/" ? "/" : url.pathname)}`;
+  // Branding (admin: Content → Branding) fills in what a page doesn't set itself.
+  meta = { ...meta, description: meta.description || brand.shareDescription, image: meta.image || brand.ogImage };
+  const shareTitle = !meta.title && brand.shareTitle ? brand.shareTitle : null;
   const tags = [
+    brand.favicon && `<link rel="icon" href="${attr(brand.favicon)}">`,
+    brand.appleTouchIcon && `<link rel="apple-touch-icon" href="${attr(brand.appleTouchIcon)}">`,
+    /^#[0-9a-f]{6}$/i.test(brand.themeColor || "") && `<meta name="theme-color" content="${attr(brand.themeColor)}">`,
     `<link rel="canonical" href="${attr(canonical)}">`,
     `<meta property="og:site_name" content="${attr(store)}">`,
     `<meta property="og:url" content="${attr(canonical)}">`,
     `<meta property="og:type" content="${meta.type || "website"}">`,
-    title && `<meta property="og:title" content="${attr(meta.title || title)}">`,
+    (title || shareTitle) && `<meta property="og:title" content="${attr(meta.title || shareTitle || title)}">`,
     meta.description && `<meta property="og:description" content="${attr(meta.description)}">`,
     meta.image && `<meta property="og:image" content="${attr(toEdgeFiles(meta.image, env, "https://" + env.CANONICAL_HOST))}">`,
     meta.image ? `<meta name="twitter:card" content="summary_large_image">` : `<meta name="twitter:card" content="summary">`,
@@ -341,7 +348,7 @@ function injectMeta(res, meta = {}, url, env, ok) {
   ].filter(Boolean).join("\n  ");
 
   return new HTMLRewriter()
-    .on("title", { element(el) { if (title) el.setInnerContent(title); } })
+    .on("title", { element(el) { if (title) el.setInnerContent(title); else if (shareTitle) el.setInnerContent(shareTitle); } })
     .on('meta[name="description"]', { element(el) { if (meta.description) el.setAttribute("content", meta.description); } })
     .on("head", { element(el) { el.append("\n  " + tags + "\n", { html: true }); } })
     .transform(res);
