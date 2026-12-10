@@ -15,8 +15,8 @@
  *   - passes the storefront's own Appwrite reads, checkout calls and customer sign-in (emailed code) through
  *     /appwrite/v1, so the browser talks to this domain only (no Appwrite web platform needed for it), and
  *     keeps the customer's session in a cookie for this domain;
- *   - serves the store's public images and videos from /files/<bucket>/<id>/<view|preview>, cached at Cloudflare's
- *     edge for a month, so visitors don't use Appwrite bandwidth. Appwrite file URLs in theme files, product data
+ *   - serves the store's public images and videos from /files/<bucket>/<id>/<view|preview>, from the R2 copy (MEDIA)
+ *     when there is one, else from Appwrite, cached at Cloudflare's edge for a month so visitors don't use Appwrite bandwidth. Appwrite file URLs in theme files, product data
  *     and share tags are rewritten to that path on the way out (see toEdgeFiles).
  */
 
@@ -288,6 +288,25 @@ async function fileProxy(request, url, env, ctx) {
   // match() with the visitor's own request honours Range, which video needs.
   const hit = await cache.match(request.headers.has("Range") ? new Request(key, { headers: { Range: request.headers.get("Range") } }) : key);
   if (hit) return hit;
+
+  // The R2 copy of the files bucket: no Appwrite bandwidth at all. /preview (resized images) and any file
+  // that isn't in R2 fall through to Appwrite below.
+  if (env.MEDIA && m[3] === "view" && !qs) {
+    const obj = await env.MEDIA.get(m[2], { range: request.headers });
+    if (obj) {
+      const h = new Headers();
+      obj.writeHttpMetadata(h);
+      h.set("ETag", obj.httpEtag);
+      h.set("Accept-Ranges", "bytes");
+      h.set("Cache-Control", `public, max-age=${FILE_TTL}, s-maxage=${FILE_TTL}`);
+      const partial = request.headers.has("Range") && obj.range && obj.range.length != null;
+      if (partial) h.set("Content-Range", `bytes ${obj.range.offset}-${obj.range.offset + obj.range.length - 1}/${obj.size}`);
+      h.set("Content-Length", String(partial ? obj.range.length : obj.size));
+      const out = new Response(request.method === "HEAD" ? null : obj.body, { status: partial ? 206 : 200, headers: h });
+      if (!partial && request.method === "GET") ctx.waitUntil(cache.put(key, out.clone()));
+      return out;
+    }
+  }
 
   params.set("project", env.APPWRITE_PROJECT);
   const up = await fetch(`${env.APPWRITE_ENDPOINT}/storage/buckets/${m[1]}/files/${m[2]}/${m[3]}?${params}`);

@@ -19,5 +19,6 @@
     "ASSET_ORIGIN": "https://realniggafoods.com",
     "ASSET_TTL": "300",
     "FILES_BUCKET": "files"
-  }
+  },
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "moonbear-media" }]
 }
