@@ -342,20 +342,38 @@ class Store:
         variants = list(dict.fromkeys([email, email.lower()]))
         rows = self.db.list_rows(DB, "orders", queries=[Query.equal("siteId", site_id), Query.equal("customerEmail", variants),
                                                         Query.order_desc("number"), Query.limit(limit)]).rows
-        out = []
-        for o in rows:
-            items = a(o, "items")
-            items = json.loads(items) if isinstance(items, str) else items or []
-            paid = a(o, "financialStatus") == "paid" and not a(o, "cancelledAt")
-            links = self.account_links(a(o, "$id"), site_id, a(o, "customerEmail"), items) if paid else {}
-            out.append({
-                "id": a(o, "$id"), "number": a(o, "number"), "placedAt": a(o, "placedAt") or a(o, "$createdAt"),
-                "total": a(o, "total"), "currency": a(o, "currency"), "financialStatus": a(o, "financialStatus"),
-                "fulfillmentStatus": a(o, "fulfillmentStatus"), "cancelled": bool(a(o, "cancelledAt")),
-                "items": [{"title": it.get("title"), "variantTitle": it.get("variantTitle"), "quantity": it.get("quantity") or 1,
-                           "price": it.get("price"), "productId": it.get("productId"), **links.get(i, {})} for i, it in enumerate(items)],
-            })
-        return out
+        return [self._order_view(o, site_id) for o in rows]
+
+    def _order_view(self, o, site_id):
+        items = a(o, "items")
+        items = json.loads(items) if isinstance(items, str) else items or []
+        paid = a(o, "financialStatus") == "paid" and not a(o, "cancelledAt")
+        links = self.account_links(a(o, "$id"), site_id, a(o, "customerEmail"), items) if paid else {}
+        return {
+            "id": a(o, "$id"), "number": a(o, "number"), "placedAt": a(o, "placedAt") or a(o, "$createdAt"),
+            "total": a(o, "total"), "currency": a(o, "currency"), "financialStatus": a(o, "financialStatus"),
+            "fulfillmentStatus": a(o, "fulfillmentStatus"), "cancelled": bool(a(o, "cancelledAt")),
+            "items": [{"title": it.get("title"), "variantTitle": it.get("variantTitle"), "quantity": it.get("quantity") or 1,
+                       "price": it.get("price"), "productId": it.get("productId"), **links.get(i, {})} for i, it in enumerate(items)],
+        }
+
+    CHECKOUT_VIEW_DAYS = 7
+
+    def checkout_order(self, site_id, checkout_id, now=None):
+        """The order a buyer just paid for, found by the checkout ID in their payment-return URL (an unguessable
+        ID only that browser and the email link carry). Same view as the account page, so the thank-you page can
+        show download links without a sign-in. Only for paid orders from the last CHECKOUT_VIEW_DAYS days.
+        Returns (order view, customer name) or None (also while the payment webhook hasn't created the order yet)."""
+        try:
+            o = self.db.get_row(DB, "orders", str(checkout_id))
+        except AppwriteException:
+            return None
+        if a(o, "siteId") != site_id or a(o, "financialStatus") != "paid":
+            return None
+        made = a(o, "$createdAt")
+        if made and dl.epoch(now or dt.datetime.now(dt.timezone.utc)) - dl.epoch(made) > self.CHECKOUT_VIEW_DAYS * 86400:
+            return None
+        return self._order_view(o, site_id), a(o, "customerName") or ""
 
     def account_links(self, order_id, site_id, email, items, now=None):
         """{line index: {download, downloadsLeft} | {downloadPending}} for a paid order's digital items. Creates the

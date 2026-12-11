@@ -12,6 +12,7 @@ checkout: PUBLIC Appwrite Function your storefronts call to take payments.
   GET /download?token=T  confirmation page for a paid digital download (email links land here)
   POST /download         token=T (form): checks the link, uses one download, redirects to a 5-minute private R2 URL
   POST /account/orders   {siteId, jwt} signed-in customer's orders (matched by email) with download links
+  POST /account/order    {siteId, checkoutId} the order just paid for (thank-you page), with download links
   (optional on any cart route: discountCode, acceptsMarketing)
 
 Prices, stock and currency are always read from Appwrite, never from the browser.
@@ -322,6 +323,22 @@ def account_orders(req):
     return {"email": user["email"], "name": user.get("name") or "", "orders": store.account_orders(site_id, user["email"])}
 
 
+def account_order(req):
+    """The just-paid order for the thank-you page: {siteId, checkoutId} -> {name, order} (order is null until paid)."""
+    body = _json(req)
+    site_id, cid = str(body.get("siteId") or ""), str(body.get("checkoutId") or "")
+    if not site_id or not cid:
+        raise HttpError("Missing siteId or checkoutId")
+    store = _store(req)
+    store.site(site_id)
+    found = store.checkout_order(site_id, cid)
+    if not found:
+        return {"order": None}
+    order, name = found
+    first = (name.strip().title() if name.strip().islower() else name.strip()).split(" ")[0]
+    return {"name": first, "order": order}
+
+
 def store_db():
     from store import DB
     return DB
@@ -334,6 +351,7 @@ ROUTES = {
     "/unsubscribe": unsubscribe,
     "/download": download,
     "/account/orders": account_orders,
+    "/account/order": account_order,
     "/stripe/session": stripe_session,
     "/stripe/webhook": stripe_webhook,
     "/paypal/create": paypal_create,

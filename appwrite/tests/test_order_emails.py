@@ -69,4 +69,22 @@ rc = next(m for m in sent if m["to"] == "buyer@example.com")
 ok(rc["html"].count("download?token=") == 1, "{{downloads}} used once, not duplicated")
 ok(emails.render_custom({"name": "<script>x</script>", "domain": "d.com"}, {"html": "{{store_name}}"}, {"items": [], "total": 0}, "USD")[1] == "&lt;script&gt;x&lt;/script&gt;", "merge values are HTML-escaped")
 
+
+# --- thank-you page endpoint: the just-paid order with working links, by checkout ID only
+db.delete_row("y", "templates", "t1") if hasattr(db, "delete_row") else db.update_row("y", "templates", "t1", {"html": ""})
+cart = S.price_cart("site1", [{"productId": "lut"}])
+cid = S.create_checkout("site1", "stripe", cart, "USD", "buyer@example.com")
+ok(main.main(ctx("POST", "/account/order", body=json.dumps({"siteId": "site1", "checkoutId": cid})))[2]["order"] is None, "unpaid checkout -> no order yet (page keeps polling)")
+S.finalize(cid, "stripe", "pi_9", "buyer@example.com", "derek yancey", cart["total"])
+r = main.main(ctx("POST", "/account/order", body=json.dumps({"siteId": "site1", "checkoutId": cid})))[2]
+ok(r["name"] == "Derek" and r["order"]["items"][0]["download"].startswith("https://checkout.example.com/download?token="), "paid -> first name + a download link")
+ok("email" not in json.dumps(r).lower().replace("customeremail", ""), "response doesn't expose the buyer's email")
+db.create_row("y", "sites", "site2", {"name": "Other", "domain": "o.com"})
+ok(main.main(ctx("POST", "/account/order", body=json.dumps({"siteId": "site2", "checkoutId": cid})))[2]["order"] is None, "another store can't read this order with its ID")
+ok(S.checkout_order("site1", "nope") is None, "unknown ID -> nothing")
+import datetime as dt2
+ok(S.checkout_order("site1", cid, now=dt2.datetime.now(dt2.timezone.utc) + dt2.timedelta(days=8)) is None, "after 7 days the ID no longer works (sign in instead)")
+rc_html = emails.order_receipt({"name": "MoonBear", "domain": "moonbear.shop"}, {"$id": cid, "number": 1, "customerName": "derek yancey", "total": 19, "items": [],
+        "downloads": [{"title": "A", "hasFile": True, "url": "https://c/d?token=1"}]})[1]
+ok("Thank You," in rc_html and "Derek" in rc_html and f"moonbear.shop/account?checkout={cid}" in rc_html, "built-in receipt: Thank You, <first name>, Download All -> /account?checkout=<id>")
 print("ALL PASSED")

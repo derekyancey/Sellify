@@ -136,6 +136,31 @@ def downloads_html(order):
             f'<table style="width:100%;border-collapse:collapse;font-size:14px">{"".join(rows)}</table>{note}</div>')
 
 
+ACCENT = "#e9b0ff"   # the purple used for "Thank You," and the buttons
+
+
+def downloads_cards_html(order):
+    """MoonBear-style download list: a dark rounded card, each product name centered with a purple Download link."""
+    e = html.escape
+    rows = []
+    for d in _order_downloads(order):
+        if d["url"] and d["hasFile"]:
+            action = (f'<a href="{e(d["url"], quote=True)}" style="font-family:\'Courier New\',monospace;font-size:20px;color:{ACCENT};'
+                      f'text-decoration:none">Download</a>')
+        else:
+            action = '<span style="font-family:\'Courier New\',monospace;font-size:14px;color:#a1a1aa">Coming soon, we\'ll email it when it\'s ready</span>'
+        rows.append(f'<tr><td align="center" style="padding:22px 12px 6px;font-size:30px;font-weight:700;color:#ffffff;line-height:1.2">{e(d["title"])}</td></tr>'
+                    f'<tr><td align="center" style="padding:0 12px 22px">{action}</td></tr>')
+    if not rows:
+        return ""
+    return ('<table width="100%" cellpadding="0" cellspacing="0" style="background:#111111;border-radius:24px">' + "".join(rows) + "</table>")
+
+
+def download_all_url(site, order):
+    oid = order.get("$id")
+    return f"https://{get(site, 'domain')}/account" + (f"?checkout={oid}" if oid else "")
+
+
 def downloads_text(order):
     lines = []
     for d in _order_downloads(order):
@@ -164,11 +189,15 @@ def render_custom(site, template, order, currency, tracking=None):
         f'<tr><td style="padding:6px 0">{e(str(i["quantity"]))} × {e(i["title"])}</td>'
         f'<td style="padding:6px 0;text-align:right">{_money(i["price"] * i["quantity"], cur)}</td></tr>' for i in order.get("items", []))
     store = get(site, "senderName") or get(site, "name") or ""
-    name = order.get("customerName") or "there"
+    name = (order.get("customerName") or "there").strip() or "there"
+    if name.islower():          # a name taken from an email address ("derek"): make it read like a name
+        name = name.title()
     plain = {"store_name": store, "store_url": f"https://{get(site, 'domain')}", "customer_name": name, "first_name": name.split(" ")[0],
              "customer_email": order.get("customerEmail") or "", "order_number": str(order.get("number", "")),
              "order_total": _money(order.get("total") or 0, cur), "tracking": tracking or "", "payment_provider": order.get("paymentProvider") or "checkout"}
-    raw = {"order_items": f'<table style="width:100%;border-collapse:collapse;font-size:14px">{rows}</table>', "downloads": downloads_html(order)}
+    plain["download_all_url"] = download_all_url(site, order)
+    raw = {"order_items": f'<table style="width:100%;border-collapse:collapse;font-size:14px">{rows}</table>', "downloads": downloads_html(order),
+           "downloads_cards": downloads_cards_html(order)}
 
     def fill(text, html_mode):
         for k, v in plain.items():
@@ -178,7 +207,7 @@ def render_custom(site, template, order, currency, tracking=None):
         return text
 
     body = template["html"]
-    if raw["downloads"] and "{{downloads}}" not in body:
+    if raw["downloads"] and "{{downloads}}" not in body and "{{downloads_cards}}" not in body:
         body = body.replace("</body>", "{{downloads}}</body>", 1) if "</body>" in body else body + "{{downloads}}"
     out_html = fill(body, True)
     subject = fill(template.get("subject") or f"Order #{plain['order_number']}", False)
@@ -187,17 +216,41 @@ def render_custom(site, template, order, currency, tracking=None):
 
 def sample_order(site):
     """A made-up order for 'Send test' in the admin, with a placeholder download button."""
-    return {"number": 1042, "customerName": "Alex Sample", "customerEmail": get(site, "ownerEmail"), "paymentProvider": "stripe", "total": 29.0,
+    return {"$id": "sample", "number": 1042, "customerName": "Alex Sample", "customerEmail": get(site, "ownerEmail"), "paymentProvider": "stripe", "total": 29.0,
             "items": [{"title": "Sample LUT pack", "quantity": 1, "price": 19.0}, {"title": "Sample overlay pack", "quantity": 1, "price": 10.0}],
             "downloads": [{"title": "Sample LUT pack", "hasFile": True, "url": f"https://{get(site, 'domain') or 'example.com'}/"},
                           {"title": "Sample overlay pack", "hasFile": True, "url": f"https://{get(site, 'domain') or 'example.com'}/"}]}
 
 
+def _dark_receipt(site, order, cur):
+    e = html.escape
+    name = (order.get("customerName") or "there").strip() or "there"
+    first = (name.title() if name.islower() else name).split(" ")[0]
+    store = e(get(site, "senderName") or get(site, "name") or "")
+    url = download_all_url(site, order)
+    body = f"""<!doctype html><html><body style="margin:0;background:#000000;font-family:Inter,Helvetica,Arial,sans-serif;color:#ffffff">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000"><tr><td align="center" style="padding:32px 16px">
+ <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%">
+  <tr><td align="center" style="padding:8px 0 28px;font-size:34px;font-weight:900;letter-spacing:-1px;color:#ffffff">{store}</td></tr>
+  <tr><td style="font-size:40px;font-weight:700;line-height:1.15;padding-bottom:6px"><span style="color:{ACCENT}">Thank You,</span> {e(first)}!</td></tr>
+  <tr><td style="font-size:18px;color:#ffffff;padding-bottom:24px">Download your files below</td></tr>
+  <tr><td>{downloads_cards_html(order)}</td></tr>
+  <tr><td style="padding-top:24px"><a href="{e(url, quote=True)}" style="display:block;text-align:center;background:{ACCENT};color:#000000;text-decoration:none;font-size:24px;font-weight:700;padding:18px 0;border-radius:14px">Download All</a></td></tr>
+  <tr><td style="padding-top:24px;font-size:12px;color:#71717a;text-align:center">Order #{e(str(order['number']))} · {_money(order['total'], cur)} · Links work for 5 downloads each. Questions? Just reply to this email.</td></tr>
+ </table></td></tr></table></body></html>"""
+    text = f"Thank You, {first}!\nDownload your files below\n\n{downloads_text(order)}\n\nAll your orders: {url}"
+    return body, text
+
+
 def order_receipt(site, order, template=None):
     cur = get(site, "currency") or "USD"
-    if template and template.get("html"):
-        return render_custom(site, template, order, cur)
     digital = bool(order.get("downloads"))
+    # A download-style design only makes sense for orders that have downloads; physical orders use the built-in receipt.
+    if template and template.get("html") and (digital or "{{downloads_cards}}" not in template["html"]):
+        return render_custom(site, template, order, cur)
+    if digital:
+        return (f"Your downloads from {get(site, 'senderName') or get(site, 'name') or 'the store'} (order #{order['number']})",) + \
+            _dark_receipt(site, order, cur)
     heading = f"Thanks for your order #{order['number']}"
     intro = (f"Hi {html.escape(order.get('customerName') or 'there')}, we've received your payment"
              + (". Your downloads are below." if digital else " and are getting your order ready."))

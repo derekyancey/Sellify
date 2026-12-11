@@ -400,3 +400,20 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 .account__order li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgb(var(--color-foreground-rgb) / .08); }
 .account__item-right { display: flex; align-items: center; gap: 10px; text-align: right; }
 .account__dl { padding: 8px 14px; font-size: 14px; }
+
+/* Thank-you page after checkout (downloads shown right away) */
+.thanks { background: #000; color: #fff; border-radius: 24px; padding: 0 0 32px; max-width: 640px; margin: 0 auto; overflow: hidden; }
+.thanks > :not(.thanks__banner) { margin-left: 28px; margin-right: 28px; }
+.thanks__banner { display: block; width: 100%; height: auto; margin-bottom: 24px; }
+.thanks__title { font-size: clamp(32px, 7vw, 44px); line-height: 1.1; margin: 0 28px 8px; color: #fff; }
+.thanks__title span { color: #e9b0ff; }
+.thanks__sub { font-size: 18px; margin-bottom: 24px; }
+.thanks__card { background: #111; border-radius: 24px; padding: 8px 12px; }
+.thanks__item { text-align: center; padding: 22px 8px; }
+.thanks__name { font-size: clamp(22px, 5vw, 30px); font-weight: 700; line-height: 1.2; margin-bottom: 10px; }
+.thanks__dl { font-family: var(--font-accent--family, monospace); font-size: 20px; color: #e9b0ff; text-decoration: none; }
+.thanks__dl:hover { text-decoration: underline; }
+.thanks__soon { font-family: var(--font-accent--family, monospace); font-size: 14px; color: #a1a1aa; }
+.thanks__all { display: block; width: calc(100% - 56px); margin-top: 24px; border: 0; border-radius: 14px; background: #e9b0ff; color: #000; font: inherit; font-size: 22px; font-weight: 700; padding: 18px 0; cursor: pointer; }
+.thanks__note { font-size: 13px; color: #a1a1aa; text-align: center; margin-top: 16px; }
+.thanks__note .btn--link { color: #e9b0ff; }

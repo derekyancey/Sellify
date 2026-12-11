@@ -17,7 +17,9 @@ export const ORDER_MERGE_TAGS = [
   { tag: "{{order_number}}", label: "Order number" },
   { tag: "{{order_total}}", label: "Order total" },
   { tag: "{{order_items}}", label: "Items table" },
-  { tag: "{{downloads}}", label: "Download buttons (digital orders)" },
+  { tag: "{{downloads_cards}}", label: "Download list, dark card style (digital orders)" },
+  { tag: "{{downloads}}", label: "Download list, light style (digital orders)" },
+  { tag: "{{download_all_url}}", label: "Link to the orders page (for a Download All button)" },
   { tag: "{{tracking}}", label: "Tracking number (shipping notice)" },
   { tag: "{{payment_provider}}", label: "Payment method" },
   { tag: "{{store_name}}", label: "Store name" },
@@ -39,8 +41,23 @@ const shell = (heading: string, body: string, footer: string) => `
   </td></tr>
 </table>`.trim();
 
+/** Dark download email: banner, "Thank You, <first name>!", a card with one Download link per product, and a Download All button. */
+export const downloadEmail = (banner: string) => `
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000;font-family:Inter,Helvetica,Arial,sans-serif">
+  <tr><td align="center" style="padding:24px 12px">
+    <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%">
+      ${banner ? `<tr><td><img src="${banner}" width="560" style="display:block;width:100%;height:auto" alt="{{store_name}}"/></td></tr>` : `<tr><td align="center" style="padding:8px 0 24px;font-size:34px;font-weight:900;color:#ffffff">{{store_name}}</td></tr>`}
+      <tr><td style="padding:28px 8px 4px;font-size:40px;font-weight:700;line-height:1.15;color:#ffffff"><span style="color:#e9b0ff">Thank You,</span> {{first_name}}!</td></tr>
+      <tr><td style="padding:0 8px 24px;font-size:18px;color:#ffffff">Download your files below</td></tr>
+      <tr><td>{{downloads_cards}}</td></tr>
+      <tr><td style="padding:24px 0 0"><a href="{{download_all_url}}" style="display:block;text-align:center;background:#e9b0ff;color:#000000;text-decoration:none;font-size:24px;font-weight:700;padding:18px 0;border-radius:14px">Download All</a></td></tr>
+      <tr><td align="center" style="padding:24px 8px 0;font-size:12px;color:#71717a">Order #{{order_number}} · Links work for 5 downloads each. Questions? Just reply to this email.</td></tr>
+    </table>
+  </td></tr>
+</table>`.trim();
+
 export const defaultOrderEmail = (kind: OrderEmailKind): string => ({
-  receipt: shell("Thanks for your order #{{order_number}}", "Hi {{first_name}}, we've received your payment. Thank you!", `<tr><td style="padding:0 32px 32px;font-size:14px">{{downloads}}</td></tr>`),
+  receipt: downloadEmail(""),
   shipped: shell("Your order #{{order_number}} is on its way", "Good news, {{first_name}}: your order has shipped. Tracking: {{tracking}}", ""),
   owner_alert: shell("New order #{{order_number}}", "{{customer_name}} ({{customer_email}}) paid via {{payment_provider}}.", ""),
 })[kind];
