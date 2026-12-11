@@ -61,7 +61,8 @@ export default function EmailEditor({ id }: { id: string }) {
   const currentHtml = () => {
     const e = editor.current!;
     const inlined = e.runCommand("gjs-get-inlined-html") as string;
-    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0">${inlined}</body></html>`;
+    const bg = inlined.match(/background:\s*(#[0-9a-fA-F]{3,8})/)?.[1];   // the design's own background, so there's no white edge
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0${bg ? `;background:${bg}` : ""}">${inlined}</body></html>`;
   };
 
   const save = async () => {

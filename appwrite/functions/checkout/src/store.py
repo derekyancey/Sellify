@@ -49,6 +49,14 @@ class Store:
         except AppwriteException:
             raise HttpError("Unknown store", 404)
 
+    def branding_logo(self, site_id):
+        """The store's logo URL (admin: Content -> Branding), or None."""
+        try:
+            rows = self.db.list_rows(DB, "branding", queries=[Query.equal("siteId", site_id), Query.limit(1)]).rows
+        except Exception:  # noqa: BLE001
+            return None
+        return (a(rows[0], "logo") or None) if rows else None
+
     def email_template(self, site_id, kind):
         """The store's own design for an order email (saved from the admin), or None to use the built-in one."""
         try:

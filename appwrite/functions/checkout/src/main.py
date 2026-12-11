@@ -84,6 +84,7 @@ def _complete(req, store, result, log=print):
         if not emails.can_send(site):
             return result
         sent = []
+        order["logoUrl"] = store.branding_logo(order["siteId"])
         if emails.get(site, "emailReceipts") is not False and order.get("customerEmail"):
             emails.send(site, order["customerEmail"], *emails.order_receipt(site, order, store.email_template(order["siteId"], "receipt")), idempotency_key=f"receipt-{order['$id']}")
             sent.append("receipt")

@@ -24,6 +24,7 @@ export const ORDER_MERGE_TAGS = [
   { tag: "{{payment_provider}}", label: "Payment method" },
   { tag: "{{store_name}}", label: "Store name" },
   { tag: "{{store_url}}", label: "Store URL" },
+  { tag: "{{logo_url}}", label: "Logo image URL (from Content → Branding)" },
 ];
 
 const shell = (heading: string, body: string, footer: string) => `
@@ -41,18 +42,25 @@ const shell = (heading: string, body: string, footer: string) => `
   </td></tr>
 </table>`.trim();
 
-/** Dark download email: banner, "Thank You, <first name>!", a card with one Download link per product, and a Download All button. */
+const SANS = "Inter,Helvetica,Arial,sans-serif";
+const MONO = "'Geist Mono','Courier New',monospace";
+const FONTS = `<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Geist+Mono&display=swap" rel="stylesheet">`;
+
+/** Dark download email: logo or banner, "Thank You, <first name>!", a card with one Download link per product, and a Download All button. */
 export const downloadEmail = (banner: string) => `
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000;font-family:Inter,Helvetica,Arial,sans-serif">
-  <tr><td align="center" style="padding:24px 12px">
-    <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%">
-      ${banner ? `<tr><td><img src="${banner}" width="560" style="display:block;width:100%;height:auto" alt="{{store_name}}"/></td></tr>` : `<tr><td align="center" style="padding:8px 0 24px;font-size:34px;font-weight:900;color:#ffffff">{{store_name}}</td></tr>`}
-      <tr><td style="padding:28px 8px 4px;font-size:40px;font-weight:700;line-height:1.15;color:#ffffff"><span style="color:#e9b0ff">Thank You,</span> {{first_name}}!</td></tr>
-      <tr><td style="padding:0 8px 24px;font-size:18px;color:#ffffff">Download your files below</td></tr>
-      <tr><td>{{downloads_cards}}</td></tr>
-      <tr><td style="padding:24px 0 0"><a href="{{download_all_url}}" style="display:block;text-align:center;background:#e9b0ff;color:#000000;text-decoration:none;font-size:24px;font-weight:700;padding:18px 0;border-radius:14px">Download All</a></td></tr>
-      <tr><td align="center" style="padding:24px 8px 0;font-size:12px;color:#71717a">Order #{{order_number}} · Links work for 5 downloads each. Questions? Just reply to this email.</td></tr>
-    </table>
+${FONTS}
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000;font-family:${SANS}">
+  <tr><td align="center" style="padding:40px 12px">
+    <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%"><tr><td style="padding:0 40px">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        ${banner ? `<tr><td style="padding:0 0 32px"><img src="${banner}" width="520" style="display:block;width:100%;height:auto" alt="{{store_name}}"/></td></tr>` : `<tr><td align="center" style="padding:0 0 36px"><img src="{{logo_url}}" width="220" style="display:block;width:220px;max-width:70%;height:auto;margin:0 auto" alt="{{store_name}}"/></td></tr>`}
+        <tr><td style="font-family:${SANS};font-size:40px;font-weight:700;line-height:1.15;color:#ffffff;padding-bottom:8px"><span style="color:#e9b0ff">Thank You,</span> {{first_name}}!</td></tr>
+        <tr><td style="font-family:${SANS};font-size:18px;color:#ffffff;padding-bottom:28px">Download your files below</td></tr>
+        <tr><td>{{downloads_cards}}</td></tr>
+        <tr><td style="padding-top:28px"><a href="{{download_all_url}}" style="display:block;text-align:center;background:#e9b0ff;color:#000000;text-decoration:none;font-family:${SANS};font-size:24px;font-weight:700;padding:20px 0;border-radius:14px">Download All</a></td></tr>
+        <tr><td align="center" style="padding-top:32px;font-family:${MONO};font-size:12px;line-height:1.6;color:#71717a">Order #{{order_number}}<br/>Links work for 5 downloads each.<br/>Questions? Just reply to this email.</td></tr>
+      </table>
+    </td></tr></table>
   </td></tr>
 </table>`.trim();
 

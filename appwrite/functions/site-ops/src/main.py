@@ -497,8 +497,15 @@ def email_order_test(b):
         raise HttpError("Unknown email type")
     if not emails.can_send(site):
         raise HttpError("Finish email setup for this site first (Settings → Email)", 409)
+    sample = emails.sample_order(site)
+    try:
+        from appwrite.query import Query
+        rows = _db().list_rows("yancey", "branding", queries=[Query.equal("siteId", site.get("$id")), Query.limit(1)]).rows
+        sample["logoUrl"] = (_get(rows[0], "logo") or None) if rows else None
+    except Exception:  # noqa: BLE001
+        pass
     subject, body_html, text = emails.render_custom(site, {"subject": "[Test] " + (b.get("subject") or "Order email"), "html": html_body},
-                                                    emails.sample_order(site), site.get("currency"), "1Z999AA10123456784" if kind == "shipped" else None)
+                                                    sample, site.get("currency"), "1Z999AA10123456784" if kind == "shipped" else None)
     res = emails.send(site, site["ownerEmail"], subject, body_html, text)
     return {"ok": True, "id": res.get("id"), "to": site["ownerEmail"]}
 

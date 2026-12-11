@@ -139,18 +139,23 @@ def downloads_html(order):
 ACCENT = "#e9b0ff"   # the purple used for "Thank You," and the buttons
 
 
+SANS = "Inter,Helvetica,Arial,sans-serif"
+MONO = "'Geist Mono','Courier New',monospace"
+FONTS_LINK = '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&amp;family=Geist+Mono&amp;display=swap" rel="stylesheet">'
+
+
 def downloads_cards_html(order):
     """MoonBear-style download list: a dark rounded card, each product name centered with a purple Download link."""
     e = html.escape
     rows = []
     for d in _order_downloads(order):
         if d["url"] and d["hasFile"]:
-            action = (f'<a href="{e(d["url"], quote=True)}" style="font-family:\'Courier New\',monospace;font-size:20px;color:{ACCENT};'
+            action = (f'<a href="{e(d["url"], quote=True)}" style="font-family:{MONO};font-size:20px;color:{ACCENT};'
                       f'text-decoration:none">Download</a>')
         else:
-            action = '<span style="font-family:\'Courier New\',monospace;font-size:14px;color:#a1a1aa">Coming soon, we\'ll email it when it\'s ready</span>'
-        rows.append(f'<tr><td align="center" style="padding:22px 12px 6px;font-size:30px;font-weight:700;color:#ffffff;line-height:1.2">{e(d["title"])}</td></tr>'
-                    f'<tr><td align="center" style="padding:0 12px 22px">{action}</td></tr>')
+            action = f'<span style="font-family:{MONO};font-size:14px;color:#a1a1aa">Coming soon, we\'ll email it when it\'s ready</span>'
+        rows.append(f'<tr><td align="center" style="padding:26px 28px 6px;font-size:30px;font-weight:700;color:#ffffff;line-height:1.2">{e(d["title"])}</td></tr>'
+                    f'<tr><td align="center" style="padding:0 28px 26px">{action}</td></tr>')
     if not rows:
         return ""
     return ('<table width="100%" cellpadding="0" cellspacing="0" style="background:#111111;border-radius:24px">' + "".join(rows) + "</table>")
@@ -193,7 +198,7 @@ def render_custom(site, template, order, currency, tracking=None):
     if name.islower():          # a name taken from an email address ("derek"): make it read like a name
         name = name.title()
     plain = {"store_name": store, "store_url": f"https://{get(site, 'domain')}", "customer_name": name, "first_name": name.split(" ")[0],
-             "customer_email": order.get("customerEmail") or "", "order_number": str(order.get("number", "")),
+             "customer_email": order.get("customerEmail") or "", "logo_url": order.get("logoUrl") or "", "order_number": str(order.get("number", "")),
              "order_total": _money(order.get("total") or 0, cur), "tracking": tracking or "", "payment_provider": order.get("paymentProvider") or "checkout"}
     plain["download_all_url"] = download_all_url(site, order)
     raw = {"order_items": f'<table style="width:100%;border-collapse:collapse;font-size:14px">{rows}</table>', "downloads": downloads_html(order),
@@ -209,6 +214,10 @@ def render_custom(site, template, order, currency, tracking=None):
     body = template["html"]
     if raw["downloads"] and "{{downloads}}" not in body and "{{downloads_cards}}" not in body:
         body = body.replace("</body>", "{{downloads}}</body>", 1) if "</body>" in body else body + "{{downloads}}"
+    if "<body" not in body.lower():   # a design saved as a fragment: no white margin, and the page takes the design's own background
+        import re
+        bg = re.search(r"background:\s*(#[0-9a-fA-F]{3,8})", body)
+        body = f'<!doctype html><html><body style="margin:0{";background:" + bg.group(1) if bg else ""}">{body}</body></html>'
     out_html = fill(body, True)
     subject = fill(template.get("subject") or f"Order #{plain['order_number']}", False)
     return subject, out_html, _strip_tags(out_html)
@@ -228,16 +237,21 @@ def _dark_receipt(site, order, cur):
     first = (name.title() if name.islower() else name).split(" ")[0]
     store = e(get(site, "senderName") or get(site, "name") or "")
     url = download_all_url(site, order)
-    body = f"""<!doctype html><html><body style="margin:0;background:#000000;font-family:Inter,Helvetica,Arial,sans-serif;color:#ffffff">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000"><tr><td align="center" style="padding:32px 16px">
- <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%">
-  <tr><td align="center" style="padding:8px 0 28px;font-size:34px;font-weight:900;letter-spacing:-1px;color:#ffffff">{store}</td></tr>
-  <tr><td style="font-size:40px;font-weight:700;line-height:1.15;padding-bottom:6px"><span style="color:{ACCENT}">Thank You,</span> {e(first)}!</td></tr>
-  <tr><td style="font-size:18px;color:#ffffff;padding-bottom:24px">Download your files below</td></tr>
+    logo = order.get("logoUrl")
+    head = (f'<img src="{e(logo, quote=True)}" width="220" alt="{store}" style="display:block;width:220px;max-width:70%;height:auto;margin:0 auto;border:0">'
+            if logo else f'<div style="font-size:30px;font-weight:900;color:#ffffff">{store}</div>')
+    body = f"""<!doctype html><html><head><meta charset="utf-8">{FONTS_LINK}</head><body style="margin:0;background:#000000;font-family:{SANS};color:#ffffff">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000"><tr><td align="center" style="padding:40px 12px">
+ <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%"><tr><td style="padding:0 40px">
+  <table width="100%" cellpadding="0" cellspacing="0">
+  <tr><td align="center" style="padding:0 0 36px">{head}</td></tr>
+  <tr><td style="font-family:{SANS};font-size:40px;font-weight:700;line-height:1.15;padding-bottom:8px"><span style="color:{ACCENT}">Thank You,</span> {e(first)}!</td></tr>
+  <tr><td style="font-family:{SANS};font-size:18px;color:#ffffff;padding-bottom:28px">Download your files below</td></tr>
   <tr><td>{downloads_cards_html(order)}</td></tr>
-  <tr><td style="padding-top:24px"><a href="{e(url, quote=True)}" style="display:block;text-align:center;background:{ACCENT};color:#000000;text-decoration:none;font-size:24px;font-weight:700;padding:18px 0;border-radius:14px">Download All</a></td></tr>
-  <tr><td style="padding-top:24px;font-size:12px;color:#71717a;text-align:center">Order #{e(str(order['number']))} · {_money(order['total'], cur)} · Links work for 5 downloads each. Questions? Just reply to this email.</td></tr>
- </table></td></tr></table></body></html>"""
+  <tr><td style="padding-top:28px"><a href="{e(url, quote=True)}" style="display:block;text-align:center;background:{ACCENT};color:#000000;text-decoration:none;font-family:{SANS};font-size:24px;font-weight:700;padding:20px 0;border-radius:14px">Download All</a></td></tr>
+  <tr><td style="padding-top:32px;font-family:{MONO};font-size:12px;line-height:1.6;color:#71717a;text-align:center">Order #{e(str(order['number']))} · {_money(order['total'], cur)}<br>Links work for 5 downloads each.<br>Questions? Just reply to this email.</td></tr>
+  </table>
+ </td></tr></table></td></tr></table></body></html>"""
     text = f"Thank You, {first}!\nDownload your files below\n\n{downloads_text(order)}\n\nAll your orders: {url}"
     return body, text
 
