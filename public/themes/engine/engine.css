@@ -403,3 +403,4 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 .account__item-right { display: flex; align-items: center; gap: 10px; text-align: right; }
 .account__dl { padding: 8px 14px; font-size: 14px; }
 .btn--download { flex: 1; min-height: 46px; padding: 12px 24px; text-align: center; text-decoration: none; }
+.buy-note { margin: 8px 0 0; font-size: 13px; opacity: .7; }

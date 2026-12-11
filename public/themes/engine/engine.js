@@ -213,9 +213,14 @@
     var sale = cmp && cmp > price;
     return '<span class="price">' + money(price) + "</span>" + (sale ? ' <s class="compare-at">' + money(cmp) + "</s>" : "");
   }
+  function isFreeProduct(p) {
+    var vs = (p.variants || []).filter(function (v) { return v.title && v.title !== "Default Title"; });
+    return Number(p.price) === 0 && vs.every(function (v) { return Number(v.price) === 0; });
+  }
   function buyBlock(ctx) {
     var p = ctx.product;
     if (!p) return "";
+    if (isFreeProduct(p)) return '<div class="buy-buttons" data-buy-for="' + attr(p.$id) + '"><button type="button" class="btn btn--primary btn--download" data-freedl="' + attr(p.$id) + '">Download</button></div><p class="buy-note">Free with a (free) account.</p>';
     var picker = ctx.pickerShown ? "" : variantPicker(p);
     return picker + '<div class="buy-buttons" data-buy-for="' + attr(p.$id) + '"><button type="button" class="btn btn--primary btn--atc" data-add="' + attr(p.$id) + '">' + icon("cart") + "<span>Add to cart</span></button>" + '<button type="button" class="btn btn--secondary btn--buynow" data-buynow="' + attr(p.$id) + '">Buy now</button></div>';
   }
@@ -421,6 +426,19 @@
         openDrawer("cart");
         return;
       }
+      if (t.dataset.freedl) {   // free product: needs an account, no email is spent on a receipt
+        if (!window.Yancey || !hasStore()) return;
+        var label = t.textContent; t.disabled = true; t.textContent = "Preparing…";
+        try {
+          var me = await Yancey.account.get();
+          if (!me) { try { sessionStorage.setItem("yancey.next", location.pathname + location.search); } catch (e) {} location.href = href("/account"); return; }
+          var fvs = (ctx.product && ctx.product.variants) || [];
+          var item = await Yancey.account.claim(t.dataset.freedl, ctx.variant ? ctx.variant.id : fvs.length ? fvs[0].id : undefined);
+          if (item.download) { location.href = item.download; t.disabled = false; t.textContent = label; }
+          else { alert(item.downloadPending ? "The file isn’t ready yet. It will appear in your account soon." : "Download limit reached. Contact the store for a new link."); t.disabled = false; t.textContent = label; }
+        } catch (x) { t.disabled = false; t.textContent = label; alert(x.message); }
+        return;
+      }
       if (t.dataset.buynow) {
         if (!window.Yancey) return;
         var bvs = (ctx.product && ctx.product.variants) || [];
@@ -594,7 +612,7 @@
       return (e && e.message) || "Something went wrong. Please try again.";
     };
     function emailStep(msg) {
-      set('<p>Sign in with your email. We’ll send you a 6-digit code — no password needed. Use the email you ordered with to see your past orders and downloads.</p>' +
+      set('<p>Sign in or create an account with your email. We’ll send you a 6-digit code — no password needed. New email? We’ll make an account for you. Free downloads need an account; use the email you ordered with to see past orders.</p>' +
         '<form class="account__form" data-step="email"><label>Email<input type="email" name="email" required autocomplete="email" value="' + attr(state.email) + '"></label>' +
         '<button class="btn btn--primary" type="submit">Send code</button><p class="account__err" role="alert">' + esc(msg || "") + "</p></form>");
       var f = el.querySelector("form");
@@ -616,7 +634,12 @@
       f.addEventListener("submit", async function (e) {
         e.preventDefault();
         var b = f.querySelector('button[type="submit"]'); b.disabled = true; b.textContent = "Signing in…";
-        try { await A.verify(state.userId, f.code.value); await ordersStep(); }
+        try {
+          await A.verify(state.userId, f.code.value);
+          var next = null; try { next = sessionStorage.getItem("yancey.next"); sessionStorage.removeItem("yancey.next"); } catch (e2) {}
+          if (next && /^\/[^\/]/.test(next)) { location.href = next; return; }   // back to the free product they came from
+          await ordersStep();
+        }
         catch (err) { codeStep(errorText(err)); }
       });
       el.querySelector("[data-resend]").addEventListener("click", async function () {

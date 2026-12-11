@@ -14,6 +14,7 @@ checkout: PUBLIC Appwrite Function your storefronts call to take payments.
   GET /download?token=T  confirmation page for a paid digital download (email links land here)
   POST /download         token=T (form): checks the link, uses one download, redirects to a 5-minute private R2 URL
   POST /account/orders   {siteId, jwt} signed-in customer's orders (matched by email) with download links
+  POST /account/claim    {siteId, jwt, productId} signed-in customer takes a free product (no email sent) -> {item:{download,..}}
   (optional on any cart route: discountCode, acceptsMarketing)
 
 Prices, stock and currency are always read from Appwrite, never from the browser.
@@ -103,6 +104,8 @@ def _complete(req, store, result, log=print):
 def _free_checkout(req, store, site, cart, success, currency):
     """A cart that totals zero never reaches Stripe or PayPal (they refuse $0): take the email, make the order now."""
     b = _json(req)
+    if cart["subtotal"] <= 0:  # free products are claimed from a signed-in account (/account/claim), not by typing an email
+        raise HttpError("Sign in to your account to download free products", 403)
     email = str(b.get("email") or "").strip().lower()
     if not EMAIL_RE.match(email) or len(email) > 254:
         raise HttpError("Enter your email address so we can send your download", 422)
@@ -346,6 +349,18 @@ def account_orders(req):
     return {"email": user["email"], "name": user.get("name") or "", "orders": store.account_orders(site_id, user["email"])}
 
 
+def account_claim(req):
+    """POST {siteId, jwt, productId, variantId?}: a signed-in customer takes a free product. No email is sent."""
+    body = _json(req)
+    site_id, pid = str(body.get("siteId") or ""), str(body.get("productId") or "")
+    if not site_id or not pid:
+        raise HttpError("Missing siteId or productId")
+    user = _account_user(req, body)
+    store = _store(req)
+    store.site(site_id)
+    return {"item": store.claim_free(site_id, user["email"], pid, str(body.get("variantId") or "") or None)}
+
+
 def store_db():
     from store import DB
     return DB
@@ -358,6 +373,7 @@ ROUTES = {
     "/unsubscribe": unsubscribe,
     "/download": download,
     "/account/orders": account_orders,
+    "/account/claim": account_claim,
     "/stripe/session": stripe_session,
     "/stripe/webhook": stripe_webhook,
     "/paypal/create": paypal_create,

@@ -348,6 +348,29 @@ class Store:
             })
         return out
 
+    def claim_free(self, site_id, email, product_id, variant_id=None):
+        """A signed-in customer takes a free product: makes a $0 order for their verified email (no emails sent) unless
+        they already own it, and returns that order line's download info. Raises 403 if the product isn't free."""
+        cart = self.price_cart(site_id, [{"productId": product_id, "quantity": 1, "variantId": variant_id}])
+        if cart["total"] > 0:
+            raise HttpError("This product isn't free", 403)
+        email = email.strip().lower()
+        def find():
+            for o in self.account_orders(site_id, email):
+                if o["financialStatus"] == "paid" and not o["cancelled"]:
+                    for it in o["items"]:
+                        if it.get("productId") == product_id and (it.get("download") or it.get("downloadPending") or it.get("downloadsLeft") is not None):
+                            return it
+            return None
+        found = find()
+        if not found:
+            checkout_id = self.create_checkout(site_id, "free", cart, a(self.site(site_id), "currency") or "USD", email, False)
+            self.finalize(checkout_id, "free", f"free-{checkout_id}", email, None, 0.0)
+            found = find()
+        if not found:
+            raise HttpError("This product has nothing to download yet", 409)
+        return found
+
     def account_links(self, order_id, site_id, email, items, now=None):
         """{line index: {download, downloadsLeft} | {downloadPending}} for a paid order's digital items. Creates the
         download records if the order never had any (imported orders), and renews an expired link for another

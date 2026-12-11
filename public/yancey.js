@@ -301,6 +301,11 @@
       var jwt = (await api("POST", "/account/jwts")).jwt;
       return call("/account/orders", { siteId: cfg.site, jwt: jwt });
     },
+    /** A signed-in customer takes a FREE product (no email is sent). Returns {download, downloadsLeft} | {downloadPending} | {downloadsLeft:0}. */
+    claim: async function (productId, variantId) {
+      var jwt = (await api("POST", "/account/jwts")).jwt;
+      return (await call("/account/claim", { siteId: cfg.site, jwt: jwt, productId: productId, variantId: variantId || undefined })).item;
+    },
   };
 
   window.Yancey = { cart: cart, products: function () { return products(); }, product: product, collection: collection, discount: discount,
