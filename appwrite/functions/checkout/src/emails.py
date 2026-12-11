@@ -198,7 +198,7 @@ def render_custom(site, template, order, currency, tracking=None):
     if name.islower():          # a name taken from an email address ("derek"): make it read like a name
         name = name.title()
     plain = {"store_name": store, "store_url": f"https://{get(site, 'domain')}", "customer_name": name, "first_name": name.split(" ")[0],
-             "customer_email": order.get("customerEmail") or "", "logo_url": order.get("logoUrl") or "", "order_number": str(order.get("number", "")),
+             "customer_email": order.get("customerEmail") or "", "logo_url": order.get("logoUrl") or "", "banner_url": order.get("bannerUrl") or "", "order_number": str(order.get("number", "")),
              "order_total": _money(order.get("total") or 0, cur), "tracking": tracking or "", "payment_provider": order.get("paymentProvider") or "checkout"}
     plain["download_all_url"] = download_all_url(site, order)
     raw = {"order_items": f'<table style="width:100%;border-collapse:collapse;font-size:14px">{rows}</table>', "downloads": downloads_html(order),
@@ -237,21 +237,27 @@ def _dark_receipt(site, order, cur):
     first = (name.title() if name.islower() else name).split(" ")[0]
     store = e(get(site, "senderName") or get(site, "name") or "")
     url = download_all_url(site, order)
-    logo = order.get("logoUrl")
-    head = (f'<img src="{e(logo, quote=True)}" width="220" alt="{store}" style="display:block;width:220px;max-width:70%;height:auto;margin:0 auto;border:0">'
-            if logo else f'<div style="font-size:30px;font-weight:900;color:#ffffff">{store}</div>')
+    banner, logo = order.get("bannerUrl"), order.get("logoUrl")
+    if banner:
+        head = f'<tr><td style="padding:0"><img src="{e(banner, quote=True)}" width="640" alt="{store}" style="display:block;width:100%;height:auto;border:0"></td></tr>'
+    elif logo:
+        head = f'<tr><td align="center" style="padding:36px 28px 0"><img src="{e(logo, quote=True)}" width="320" alt="{store}" style="display:block;width:320px;max-width:80%;height:auto;margin:0 auto;border:0"></td></tr>'
+    else:
+        head = f'<tr><td align="center" style="padding:36px 28px 0;font-size:30px;font-weight:900;color:#ffffff">{store}</td></tr>'
     body = f"""<!doctype html><html><head><meta charset="utf-8">{FONTS_LINK}</head><body style="margin:0;background:#000000;font-family:{SANS};color:#ffffff">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000"><tr><td align="center" style="padding:40px 12px">
- <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%"><tr><td style="padding:0 40px">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000"><tr><td align="center" style="padding:0">
+ <table width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%">
+  {head}
+  <tr><td style="padding:32px 28px 48px">
   <table width="100%" cellpadding="0" cellspacing="0">
-  <tr><td align="center" style="padding:0 0 36px">{head}</td></tr>
-  <tr><td style="font-family:{SANS};font-size:40px;font-weight:700;line-height:1.15;padding-bottom:8px"><span style="color:{ACCENT}">Thank You,</span> {e(first)}!</td></tr>
+  <tr><td style="font-family:{SANS};font-size:32px;font-weight:700;line-height:1.15;padding-bottom:8px"><span style="color:{ACCENT}">Thank You,</span> {e(first)}!</td></tr>
   <tr><td style="font-family:{SANS};font-size:18px;color:#ffffff;padding-bottom:28px">Download your files below</td></tr>
   <tr><td>{downloads_cards_html(order)}</td></tr>
   <tr><td style="padding-top:28px"><a href="{e(url, quote=True)}" style="display:block;text-align:center;background:{ACCENT};color:#000000;text-decoration:none;font-family:{SANS};font-size:24px;font-weight:700;padding:20px 0;border-radius:14px">Download All</a></td></tr>
   <tr><td style="padding-top:32px;font-family:{MONO};font-size:12px;line-height:1.6;color:#71717a;text-align:center">Order #{e(str(order['number']))} · {_money(order['total'], cur)}<br>Links work for 5 downloads each.<br>Questions? Just reply to this email.</td></tr>
   </table>
- </td></tr></table></td></tr></table></body></html>"""
+  </td></tr>
+ </table></td></tr></table></body></html>"""
     text = f"Thank You, {first}!\nDownload your files below\n\n{downloads_text(order)}\n\nAll your orders: {url}"
     return body, text
 
