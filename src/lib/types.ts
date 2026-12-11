@@ -182,6 +182,7 @@ export interface EmailTemplate extends Base {
   subject: string;
   html: string;                 // final, inlined HTML
   design?: string;              // GrapesJS project JSON, for re-editing
+  kind?: "receipt" | "shipped" | "owner_alert";   // set for the store's order emails; empty for marketing templates
 }
 
 export type CampaignStatus = "draft" | "sending" | "sent" | "failed";

@@ -84,10 +84,10 @@ def _complete(req, store, result, log=print):
             return result
         sent = []
         if emails.get(site, "emailReceipts") is not False and order.get("customerEmail"):
-            emails.send(site, order["customerEmail"], *emails.order_receipt(site, order), idempotency_key=f"receipt-{order['$id']}")
+            emails.send(site, order["customerEmail"], *emails.order_receipt(site, order, store.email_template(order["siteId"], "receipt")), idempotency_key=f"receipt-{order['$id']}")
             sent.append("receipt")
         if emails.get(site, "emailOwnerAlerts") is not False:
-            emails.send(site, emails.get(site, "ownerEmail"), *emails.owner_new_order(site, order), idempotency_key=f"alert-{order['$id']}")
+            emails.send(site, emails.get(site, "ownerEmail"), *emails.owner_new_order(site, order, store.email_template(order["siteId"], "owner_alert")), idempotency_key=f"alert-{order['$id']}")
             sent.append("owner")
         result["emailed"] = sent
     except Exception as e:  # noqa: BLE001 - the payment already succeeded

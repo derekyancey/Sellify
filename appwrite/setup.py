@@ -144,8 +144,10 @@ SCHEMA = {
     },
     "templates": {
         "public_read": False,
-        "columns": [S("siteId", 36, True), S("name", 128, True), S("subject", 255), LT("html"), LT("design")],
-        "indexes": [("by_site", TablesDBIndexType.KEY, ["siteId"])],
+        # `kind` is set for the store's order emails (receipt, shipped, owner_alert); empty for marketing templates.
+        "columns": [S("siteId", 36, True), S("name", 128, True), S("subject", 255), LT("html"), LT("design"),
+                    E("kind", ["receipt", "shipped", "owner_alert"], None)],
+        "indexes": [("by_site", TablesDBIndexType.KEY, ["siteId"]), ("by_site_kind", TablesDBIndexType.KEY, ["siteId", "kind"])],
     },
     "automations": {
         "public_read": False,

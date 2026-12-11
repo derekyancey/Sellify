@@ -30,6 +30,7 @@ import Files from "./pages/content/Files";
 import Content from "./pages/content/Content";
 import Redirects from "./pages/content/Redirects";
 import Designer from "./pages/marketing/Designer";
+import OrderEmails from "./pages/marketing/OrderEmails";
 import Campaigns from "./pages/marketing/Campaigns";
 import OnlineStore from "./pages/channels/OnlineStore";
 import Themes from "./pages/channels/Themes";
@@ -85,6 +86,7 @@ function StoreRoutes() {
         <Route path="marketing/campaigns" element={<Campaigns />} />
         <Route path="marketing/designer" element={<Designer />} />
         <Route path="marketing/designer/:id" element={<Designer />} />
+        <Route path="marketing/order-emails" element={<OrderEmails />} />
         <Route path="marketing/automations" element={<Automations />} />
         <Route path="discounts" element={<Discounts />} />
         <Route path="content" element={<Navigate to="files" replace />} />

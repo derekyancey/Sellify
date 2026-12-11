@@ -49,6 +49,14 @@ class Store:
         except AppwriteException:
             raise HttpError("Unknown store", 404)
 
+    def email_template(self, site_id, kind):
+        """The store's own design for an order email (saved from the admin), or None to use the built-in one."""
+        try:
+            rows = self.db.list_rows(DB, "templates", queries=[Query.equal("siteId", site_id), Query.equal("kind", kind), Query.limit(1)]).rows
+        except Exception:  # noqa: BLE001 - e.g. the table has no `kind` column yet
+            return None
+        return {"subject": a(rows[0], "subject"), "html": a(rows[0], "html")} if rows and a(rows[0], "html") else None
+
     def products(self, site_id, ids):
         rows = self.db.list_rows(DB, "products", queries=[Query.equal("siteId", site_id), Query.equal("$id", list(ids)), Query.limit(100)])
         return {a(r, "$id"): r for r in rows.rows}
