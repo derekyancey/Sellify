@@ -217,7 +217,7 @@
     var p = ctx.product;
     if (!p) return "";
     var picker = ctx.pickerShown ? "" : variantPicker(p);
-    return picker + '<div class="buy-buttons"><button type="button" class="btn btn--primary btn--atc" data-add="' + attr(p.$id) + '">' + icon("cart") + "<span>Add to cart</span></button>" + '<button type="button" class="btn btn--secondary btn--buynow" data-buynow="' + attr(p.$id) + '">Buy now</button></div>';
+    return picker + '<div class="buy-buttons" data-buy-for="' + attr(p.$id) + '"><button type="button" class="btn btn--primary btn--atc" data-add="' + attr(p.$id) + '">' + icon("cart") + "<span>Add to cart</span></button>" + '<button type="button" class="btn btn--secondary btn--buynow" data-buynow="' + attr(p.$id) + '">Buy now</button></div>';
   }
 
   function variantPicker(p) {
@@ -724,7 +724,33 @@
     renderCart();
     if (r.type === "cart") openDrawer("cart");
     if (ctx.account) accountPage(document.querySelector("[data-account]"));
+    if (ctx.product) swapOwned();
     document.body.classList.add("is-ready");
+  }
+
+  /* Signed-in customers who already own a product (bought or claimed free) get a Download button instead of Add to cart / Buy now. */
+  function swapOwned() {
+    var boxes = document.querySelectorAll("[data-buy-for]");
+    if (!boxes.length || !hasStore() || !Yancey.account) return;
+    Yancey.account.get().then(function (u) { return u ? Yancey.account.orders() : null; }).then(function (data) {
+      if (!data) return;
+      var owned = {};
+      (data.orders || []).forEach(function (o) {
+        if (o.cancelled || o.financialStatus !== "paid") return;
+        (o.items || []).forEach(function (it) {
+          if (!it.productId) return;
+          if (it.download || !owned[it.productId]) owned[it.productId] = it;
+        });
+      });
+      Array.prototype.forEach.call(boxes, function (box) {
+        var it = owned[box.getAttribute("data-buy-for")];
+        if (!it) return;
+        box.innerHTML = it.download ? '<a class="btn btn--primary btn--download" href="' + attr(it.download) + '" rel="noopener">Download</a>'
+          : '<a class="btn btn--primary btn--download" href="' + attr(href("/account")) + '">Download</a>';
+        if (!it.download) box.insertAdjacentHTML("beforeend", "<small>" + (it.downloadPending ? "Your download will appear in your account soon." : "Download limit reached — see your account.") + "</small>");
+        var picker = box.previousElementSibling; if (picker && picker.classList.contains("variant-picker")) picker.remove();
+      });
+    }).catch(function () {});
   }
 
   function applyTheme(t) {

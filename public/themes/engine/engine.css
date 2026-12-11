@@ -402,3 +402,4 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 .account__order li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgb(var(--color-foreground-rgb) / .08); }
 .account__item-right { display: flex; align-items: center; gap: 10px; text-align: right; }
 .account__dl { padding: 8px 14px; font-size: 14px; }
+.btn--download { flex: 1; min-height: 46px; padding: 12px 24px; text-align: center; text-decoration: none; }
