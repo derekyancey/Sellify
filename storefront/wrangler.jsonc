@@ -21,7 +21,7 @@
     // Ad tracking: paste your IDs, then redeploy. Empty means that platform is off.
     "META_PIXEL_ID": "1200103610445216",
     "TIKTOK_PIXEL_ID": "",
-    "GA4_ID": "",
+    "GA4_ID": "G-FR9EE1WEKT",
     "GOOGLE_ADS_ID": "",
     "GOOGLE_ADS_PURCHASE_LABEL": ""
   }
