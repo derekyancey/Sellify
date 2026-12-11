@@ -297,6 +297,8 @@
     get: function () { return api("GET", "/account").catch(function (e) { if (e.status === 401) return null; throw e; }); },
     signOut: function () { return api("DELETE", "/account/sessions/current").catch(function () {}); },
     /** {email, name, orders:[{number, placedAt, total, items:[{title, download?, downloadsLeft?, downloadPending?}]}]} */
+    /** The order just paid for, from the checkout ID in the payment-return URL: {name, order|null}. No sign-in needed. */
+    order: function (checkoutId) { return call("/account/order", { siteId: cfg.site, checkoutId: checkoutId }); },
     orders: async function () {
       var jwt = (await api("POST", "/account/jwts")).jwt;
       return call("/account/orders", { siteId: cfg.site, jwt: jwt });

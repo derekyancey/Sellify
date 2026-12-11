@@ -88,6 +88,7 @@ function assetPath(p, env) {
   if (p.startsWith("/engine/") && /\.(js|css)$/.test(p)) return "/themes" + p;
   if (p === "/theme.json" || (p.startsWith("/templates/") && p.endsWith(".json"))) return `/themes/${env.THEME_ID}${p}`;
   if (p === "/yancey.js") return "/yancey.js";
+  if (p === "/banner.jpg") return `/themes/${env.THEME_ID}/banner.jpg`;   // the thank-you page header
   return null;
 }
 
@@ -108,7 +109,8 @@ async function themeFile(path, env, ctx) {
 }
 
 function storeJson(env) {
-  return json({ endpoint: "/appwrite/v1", project: env.APPWRITE_PROJECT, site: env.SITE_ID, currency: env.CURRENCY || "USD", successUrl: "/?checkout=success" }, 200);
+  return json({ endpoint: "/appwrite/v1", project: env.APPWRITE_PROJECT, site: env.SITE_ID, currency: env.CURRENCY || "USD", successUrl: "/account",
+    tracking: { meta: env.META_PIXEL_ID || "", tiktok: env.TIKTOK_PIXEL_ID || "", ga4: env.GA4_ID || "", ads: env.GOOGLE_ADS_ID || "", adsLabel: env.GOOGLE_ADS_PURCHASE_LABEL || "" } }, 200);
 }
 
 /* ---------------- routes ---------------- */

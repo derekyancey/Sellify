@@ -66,7 +66,7 @@ def _money(v, currency):
     return f"{sym}{float(v):,.2f}" + ("" if sym else f" {currency}")
 
 
-def _layout(site, heading, intro, items, total, currency, footer):
+def _layout(site, heading, intro, items, total, currency, footer, extra=""):
     e = html.escape
     rows = "".join(
         f'<tr><td style="padding:6px 0">{e(str(i["quantity"]))} × {e(i["title"])}</td>'
@@ -82,6 +82,7 @@ def _layout(site, heading, intro, items, total, currency, footer):
     <h1 style="font-size:20px;margin:0 0 8px">{e(heading)}</h1>
     <p style="margin:0 0 16px;color:#52525b">{intro}</p>
     <table style="width:100%;border-collapse:collapse;font-size:14px">{rows}{total_row}</table>
+    {extra}
   </div>
   <p style="font-size:12px;color:#71717a;margin-top:16px">{footer} <a href="https://{domain}" style="color:#71717a">{domain}</a></p>
 </div></body></html>"""
@@ -94,17 +95,191 @@ def _text(heading, intro, items, total, currency):
     return "\n".join(lines)
 
 
-def order_receipt(site, order):
+
+# --------------------------------------------------------------------------- download links in order emails
+def _order_downloads(order):
+    """[{title, hasFile, url, expires}] for the digital items of an order (links need DOWNLOAD_LINK_SECRET + CHECKOUT_PUBLIC_URL)."""
+    import downloads as dl
+    out = []
+    for d in order.get("downloads") or []:
+        url = d.get("url") or (dl.link(d["token"]) if d.get("token") else None)
+        rec = d.get("download")
+        exp = get(rec, "expiresAt") if rec is not None else d.get("expiresAt")
+        try:
+            import datetime as _dt
+            expires = _dt.datetime.fromtimestamp(dl.epoch(exp), _dt.timezone.utc).strftime("%B %-d, %Y") if exp else None
+        except Exception:  # noqa: BLE001
+            expires = None
+        out.append({"title": d.get("title") or "Your download", "hasFile": bool(d.get("hasFile", True)), "url": url, "expires": expires})
+    return out
+
+
+def downloads_html(order):
+    e = html.escape
+    items = _order_downloads(order)
+    if not items:
+        return ""
+    rows = []
+    for d in items:
+        if d["url"] and d["hasFile"]:
+            rows.append(f'<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7">{e(d["title"])}</td>'
+                        f'<td style="padding:10px 0;border-top:1px solid #e4e4e7;text-align:right">'
+                        f'<a href="{e(d["url"], quote=True)}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;'
+                        f'padding:9px 16px;border-radius:8px;font-weight:600">Download</a></td></tr>')
+        else:
+            rows.append(f'<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7">{e(d["title"])}</td>'
+                        f'<td style="padding:10px 0;border-top:1px solid #e4e4e7;text-align:right;color:#71717a">Coming soon. We\'ll email it when it\'s ready.</td></tr>')
+    until = next((d["expires"] for d in items if d["expires"]), None)
+    note = (f'<p style="font-size:12px;color:#71717a;margin:8px 0 0">Links work for 5 downloads each' + (f' until {e(until)}' if until else "") +
+            '. Lost one? Just reply to this email.</p>')
+    return ('<div style="margin-top:20px"><div style="font-weight:700;margin-bottom:4px">Your downloads</div>'
+            f'<table style="width:100%;border-collapse:collapse;font-size:14px">{"".join(rows)}</table>{note}</div>')
+
+
+ACCENT = "#e9b0ff"   # the purple used for "Thank You," and the buttons
+
+
+SANS = "Inter,Helvetica,Arial,sans-serif"
+MONO = "'Geist Mono','Courier New',monospace"
+FONTS_LINK = '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&amp;family=Geist+Mono&amp;display=swap" rel="stylesheet">'
+
+
+def downloads_cards_html(order):
+    """MoonBear-style download list: a dark rounded card, each product name centered with a purple Download link."""
+    e = html.escape
+    rows = []
+    for d in _order_downloads(order):
+        if d["url"] and d["hasFile"]:
+            action = (f'<a href="{e(d["url"], quote=True)}" style="font-family:{MONO};font-size:20px;color:{ACCENT};'
+                      f'text-decoration:none">Download</a>')
+        else:
+            action = f'<span style="font-family:{MONO};font-size:14px;color:#a1a1aa">Coming soon, we\'ll email it when it\'s ready</span>'
+        rows.append(f'<tr><td align="center" style="padding:26px 28px 6px;font-size:30px;font-weight:700;color:#ffffff;line-height:1.2">{e(d["title"])}</td></tr>'
+                    f'<tr><td align="center" style="padding:0 28px 26px">{action}</td></tr>')
+    if not rows:
+        return ""
+    return ('<table width="100%" cellpadding="0" cellspacing="0" style="background:#111111;border-radius:24px">' + "".join(rows) + "</table>")
+
+
+def download_all_url(site, order):
+    oid = order.get("$id")
+    return f"https://{get(site, 'domain')}/account" + (f"?checkout={oid}" if oid else "")
+
+
+def downloads_text(order):
+    lines = []
+    for d in _order_downloads(order):
+        lines.append(f"{d['title']}: {d['url']}" if d["url"] and d["hasFile"] else f"{d['title']}: coming soon, we'll email it when it's ready")
+    return ("Your downloads\n" + "\n".join(lines)) if lines else ""
+
+
+# --------------------------------------------------------------------------- editable order emails (admin: Marketing -> Order emails)
+SYSTEM_KINDS = ("receipt", "shipped", "owner_alert")
+
+
+def _strip_tags(h):
+    import re
+    h = re.sub(r"(?is)<(style|head|script).*?</\1>", "", h)
+    h = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|h\d)>", "\n", h)
+    h = re.sub(r"(?i)<a [^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>", r"\2 (\1)", h)
+    return re.sub(r"\n\s*\n+", "\n\n", re.sub(r"<[^>]+>", "", html.unescape(h))).strip()
+
+
+def render_custom(site, template, order, currency, tracking=None):
+    """Fill the store's own design (saved from the admin) with this order. Returns (subject, html, text).
+    Order downloads are never lost: a design without {{downloads}} gets the download block added at the bottom."""
+    e = html.escape
+    cur = currency or "USD"
+    rows = "".join(
+        f'<tr><td style="padding:6px 0">{e(str(i["quantity"]))} × {e(i["title"])}</td>'
+        f'<td style="padding:6px 0;text-align:right">{_money(i["price"] * i["quantity"], cur)}</td></tr>' for i in order.get("items", []))
+    store = get(site, "senderName") or get(site, "name") or ""
+    name = (order.get("customerName") or "there").strip() or "there"
+    if name.islower():          # a name taken from an email address ("derek"): make it read like a name
+        name = name.title()
+    plain = {"store_name": store, "store_url": f"https://{get(site, 'domain')}", "customer_name": name, "first_name": name.split(" ")[0],
+             "customer_email": order.get("customerEmail") or "", "logo_url": order.get("logoUrl") or "", "order_number": str(order.get("number", "")),
+             "order_total": _money(order.get("total") or 0, cur), "tracking": tracking or "", "payment_provider": order.get("paymentProvider") or "checkout"}
+    plain["download_all_url"] = download_all_url(site, order)
+    raw = {"order_items": f'<table style="width:100%;border-collapse:collapse;font-size:14px">{rows}</table>', "downloads": downloads_html(order),
+           "downloads_cards": downloads_cards_html(order)}
+
+    def fill(text, html_mode):
+        for k, v in plain.items():
+            text = text.replace("{{" + k + "}}", e(v) if html_mode else v)
+        for k, v in raw.items():
+            text = text.replace("{{" + k + "}}", v if html_mode else _strip_tags(v))
+        return text
+
+    body = template["html"]
+    if raw["downloads"] and "{{downloads}}" not in body and "{{downloads_cards}}" not in body:
+        body = body.replace("</body>", "{{downloads}}</body>", 1) if "</body>" in body else body + "{{downloads}}"
+    if "<body" not in body.lower():   # a design saved as a fragment: no white margin, and the page takes the design's own background
+        import re
+        bg = re.search(r"background:\s*(#[0-9a-fA-F]{3,8})", body)
+        body = f'<!doctype html><html><body style="margin:0{";background:" + bg.group(1) if bg else ""}">{body}</body></html>'
+    out_html = fill(body, True)
+    subject = fill(template.get("subject") or f"Order #{plain['order_number']}", False)
+    return subject, out_html, _strip_tags(out_html)
+
+
+def sample_order(site):
+    """A made-up order for 'Send test' in the admin, with a placeholder download button."""
+    return {"$id": "sample", "number": 1042, "customerName": "Alex Sample", "customerEmail": get(site, "ownerEmail"), "paymentProvider": "stripe", "total": 29.0,
+            "items": [{"title": "Sample LUT pack", "quantity": 1, "price": 19.0}, {"title": "Sample overlay pack", "quantity": 1, "price": 10.0}],
+            "downloads": [{"title": "Sample LUT pack", "hasFile": True, "url": f"https://{get(site, 'domain') or 'example.com'}/"},
+                          {"title": "Sample overlay pack", "hasFile": True, "url": f"https://{get(site, 'domain') or 'example.com'}/"}]}
+
+
+def _dark_receipt(site, order, cur):
+    e = html.escape
+    name = (order.get("customerName") or "there").strip() or "there"
+    first = (name.title() if name.islower() else name).split(" ")[0]
+    store = e(get(site, "senderName") or get(site, "name") or "")
+    url = download_all_url(site, order)
+    logo = order.get("logoUrl")
+    head = (f'<img src="{e(logo, quote=True)}" width="220" alt="{store}" style="display:block;width:220px;max-width:70%;height:auto;margin:0 auto;border:0">'
+            if logo else f'<div style="font-size:30px;font-weight:900;color:#ffffff">{store}</div>')
+    body = f"""<!doctype html><html><head><meta charset="utf-8">{FONTS_LINK}</head><body style="margin:0;background:#000000;font-family:{SANS};color:#ffffff">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#000000"><tr><td align="center" style="padding:40px 12px">
+ <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%"><tr><td style="padding:0 40px">
+  <table width="100%" cellpadding="0" cellspacing="0">
+  <tr><td align="center" style="padding:0 0 36px">{head}</td></tr>
+  <tr><td style="font-family:{SANS};font-size:40px;font-weight:700;line-height:1.15;padding-bottom:8px"><span style="color:{ACCENT}">Thank You,</span> {e(first)}!</td></tr>
+  <tr><td style="font-family:{SANS};font-size:18px;color:#ffffff;padding-bottom:28px">Download your files below</td></tr>
+  <tr><td>{downloads_cards_html(order)}</td></tr>
+  <tr><td style="padding-top:28px"><a href="{e(url, quote=True)}" style="display:block;text-align:center;background:{ACCENT};color:#000000;text-decoration:none;font-family:{SANS};font-size:24px;font-weight:700;padding:20px 0;border-radius:14px">Download All</a></td></tr>
+  <tr><td style="padding-top:32px;font-family:{MONO};font-size:12px;line-height:1.6;color:#71717a;text-align:center">Order #{e(str(order['number']))} · {_money(order['total'], cur)}<br>Links work for 5 downloads each.<br>Questions? Just reply to this email.</td></tr>
+  </table>
+ </td></tr></table></td></tr></table></body></html>"""
+    text = f"Thank You, {first}!\nDownload your files below\n\n{downloads_text(order)}\n\nAll your orders: {url}"
+    return body, text
+
+
+def order_receipt(site, order, template=None):
     cur = get(site, "currency") or "USD"
+    digital = bool(order.get("downloads"))
+    # A download-style design only makes sense for orders that have downloads; physical orders use the built-in receipt.
+    if template and template.get("html") and (digital or "{{downloads_cards}}" not in template["html"]):
+        return render_custom(site, template, order, cur)
+    if digital:
+        return (f"Your downloads from {get(site, 'senderName') or get(site, 'name') or 'the store'} (order #{order['number']})",) + \
+            _dark_receipt(site, order, cur)
     heading = f"Thanks for your order #{order['number']}"
-    intro = f"Hi {html.escape(order.get('customerName') or 'there')}, we've received your payment and are getting your order ready."
+    intro = (f"Hi {html.escape(order.get('customerName') or 'there')}, we've received your payment"
+             + (". Your downloads are below." if digital else " and are getting your order ready."))
+    text = _text(heading, intro, order["items"], order["total"], cur)
+    if digital:
+        text += "\n\n" + downloads_text(order)
     return (f"Order #{order['number']} confirmed",
-            _layout(site, heading, intro, order["items"], order["total"], cur, "Questions? Just reply to this email."),
-            _text(heading, intro, order["items"], order["total"], cur))
+            _layout(site, heading, intro, order["items"], order["total"], cur, "Questions? Just reply to this email.", downloads_html(order)),
+            text)
 
 
-def order_shipped(site, order, tracking=None):
+def order_shipped(site, order, tracking=None, template=None):
     cur = get(site, "currency") or "USD"
+    if template and template.get("html"):
+        return render_custom(site, template, order, cur, tracking)
     heading = f"Your order #{order['number']} is on its way"
     intro = "Good news: your order has shipped."
     if tracking:
@@ -114,8 +289,10 @@ def order_shipped(site, order, tracking=None):
             _text(heading, intro, order["items"], None, cur))
 
 
-def owner_new_order(site, order):
+def owner_new_order(site, order, template=None):
     cur = get(site, "currency") or "USD"
+    if template and template.get("html"):
+        return render_custom(site, template, order, cur)
     heading = f"New order #{order['number']}: {_money(order['total'], cur)}"
     intro = f"{html.escape(order.get('customerName') or '')} ({html.escape(order.get('customerEmail') or 'no email')}) paid via {html.escape(order.get('paymentProvider') or 'checkout')}."
     return (heading, _layout(site, heading, intro, order["items"], order["total"], cur, "Sent by Yancey for"),

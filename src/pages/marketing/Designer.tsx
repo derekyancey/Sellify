@@ -21,7 +21,7 @@ function TemplateList() {
   const { site } = useSite(); const s = site!;
   const sp = useStorePath();
   const navigate = useNavigate();
-  const { data, loading, error } = useAsync(() => list("templates", s.$id), [s.$id]);
+  const { data, loading, error } = useAsync(() => list("templates", s.$id).then(r => r.filter(t => !t.kind)), [s.$id]);
   const createNew = async () => {
     const t = await create("templates", { siteId: s.$id, name: "Untitled email", subject: `News from ${s.name}`, html: starterTemplate(s.name, s.domain ? `https://${s.domain}` : "") });
     navigate(sp(`/marketing/designer/${t.$id}`));

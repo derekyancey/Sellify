@@ -34,6 +34,7 @@ export const NAV: NavGroup[] = [
     { to: "/marketing/campaigns", label: "Marketing", icon: Megaphone, children: [
       { to: "/marketing/campaigns", label: "Campaigns" },
       { to: "/marketing/designer", label: "Email designer" },
+      { to: "/marketing/order-emails", label: "Order emails" },
       { to: "/marketing/automations", label: "Automations" },
       { to: "/marketing/attribution", label: "Attribution", planned: {
         what: "Which channels and campaigns drive sales.",

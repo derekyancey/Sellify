@@ -588,6 +588,49 @@
     if (!hasStore() || !Yancey.account) { el.innerHTML = '<h1 class="collection__title">Account</h1><p>Accounts are available on the live store.</p>'; return; }
     var A = Yancey.account, state = { email: "", userId: null };
     var set = function (html) { el.innerHTML = '<h1 class="collection__title">Account</h1>' + html; };
+    /* Right after paying, the buyer lands here with ?checkout=<id> (Stripe) or ?token=&PayerID= (PayPal): show their
+       downloads straight away, no sign-in. They can still sign in below to see every order. */
+    function thanks(checkoutId) {
+      var tries = 0;
+      el.innerHTML = '<div class="thanks"><p class="account__msg">Confirming your payment…</p></div>';
+      (async function poll() {
+        var res = null;
+        try { res = await A.order(checkoutId); } catch (e) {}
+        if (res && res.order) return showThanks(res);
+        if (++tries < 15) return setTimeout(poll, 2000);
+        emailStep("Your payment went through, and your receipt with download links is on its way. You can also sign in here to see your downloads.");
+      })();
+    }
+    function showThanks(res) {
+      var o = res.order, links = o.items.filter(function (i) { return i.download; }).map(function (i) { return i.download; });
+      var rows = o.items.map(function (it) {
+        var act = it.download ? '<a class="thanks__dl" href="' + attr(it.download) + '" rel="noopener">Download</a>'
+          : it.downloadPending ? '<span class="thanks__soon">Coming soon. We’ll email it when it’s ready.</span>'
+          : it.downloadsLeft === 0 ? '<span class="thanks__soon">Download limit reached. Reply to your receipt for a new link.</span>' : "";
+        return '<div class="thanks__item"><div class="thanks__name">' + esc(it.title || "Item") + (it.quantity > 1 ? " × " + esc(it.quantity) : "") + "</div>" + act + "</div>";
+      }).join("");
+      var digital = o.items.some(function (i) { return i.download || i.downloadPending || i.downloadsLeft === 0; });
+      el.innerHTML = '<div class="thanks"><img class="thanks__banner" src="' + attr(new URL("banner.jpg", THEME).href) + '" alt="" onerror="this.remove()">' +
+        '<h1 class="thanks__title"><span>Thank You,</span> ' + esc(res.name || "friend") + "!</h1>" +
+        "<p class=\"thanks__sub\">" + (digital ? "Download your files below" : "Your order #" + esc(o.number) + " is confirmed") + "</p>" +
+        '<div class="thanks__card">' + rows + "</div>" +
+        (links.length > 1 ? '<button type="button" class="thanks__all" data-all>Download All</button>' : "") +
+        '<p class="thanks__note">Order #' + esc(o.number) + " · a receipt with these links is on its way to your email.</p>" +
+        '<p class="thanks__note"><button type="button" class="btn btn--link" data-orders>See all your orders</button></p>' +
+        '<iframe name="dlframe" hidden></iframe></div>';
+      var all = el.querySelector("[data-all]");
+      if (all) all.addEventListener("click", function () {
+        links.forEach(function (u, i) {   // one download after another, each posted like the Download button does
+          setTimeout(function () {
+            var url = new URL(u), f = document.createElement("form");
+            f.method = "post"; f.action = url.origin + url.pathname; f.target = "dlframe"; f.hidden = true;
+            f.innerHTML = '<input name="token" value="' + attr(url.searchParams.get("token")) + '">';
+            document.body.appendChild(f); f.submit(); f.remove();
+          }, i * 1500);
+        });
+      });
+      el.querySelector("[data-orders]").addEventListener("click", function () { A.get().then(function (u) { if (u) ordersStep(); else emailStep(); }).catch(function () { emailStep(); }); });
+    }
     var errorText = function (e) {
       if (e && e.status === 429) return "Too many attempts. Please wait a few minutes and try again.";
       if (e && /token|secret|invalid/i.test(e.type || "")) return "That code didn’t work. Check it, or send a new one.";
@@ -645,6 +688,12 @@
           return "<li><span>" + esc(it.title || "Item") + (it.variantTitle && it.variantTitle !== "Default Title" ? " – " + esc(it.variantTitle) : "") + (it.quantity > 1 ? " × " + esc(it.quantity) : "") + '</span><span class="account__item-right">' + right + "</span></li>";
         }).join("") + "</ul></div>";
     }
+    var qs = new URLSearchParams(location.search), back = qs.get("checkout") && qs.get("checkout") !== "success" ? qs.get("checkout") : null;
+    if (back || (qs.get("token") && qs.get("PayerID") !== null)) {
+      // Confirms a PayPal payment and clears the cart, then shows what was bought.
+      Yancey.handleReturn().catch(function () { return null; }).then(function (r) { var id = back || (r && r.orderId); if (id) thanks(id); else emailStep(); });
+      return;
+    }
     A.get().then(function (u) { if (u) ordersStep(); else emailStep(); }).catch(function () { emailStep(); });
   }
 
@@ -663,6 +712,7 @@
       currency: store.currency || "USD", basePath: store.basePath || "/", yancey: params.get("yancey") || store.yancey || new URL("../../yancey.js", me.src).href,
       successUrl: store.successUrl,
     };
+    if (store.tracking) loadScript(new URL("tracking.js", me.src).href).catch(function () {});
     applyTheme(theme);
     if (cfg.project && cfg.site) await loadScript(cfg.yancey, { endpoint: cfg.endpoint, project: cfg.project, site: cfg.site, successUrl: cfg.successUrl }).catch(function () {});
 
@@ -722,6 +772,8 @@
     if (!hasStore()) app.insertAdjacentHTML("afterbegin", '<div class="preview-bar">Preview without store data: open it from Sellify (Online store → Themes) to see your products.</div>');
     wire(ctx);
     renderCart();
+    window.__mbPage = { type: r.type, product: ctx.product, ctx: ctx };
+    window.dispatchEvent(new CustomEvent("mb:page", { detail: window.__mbPage }));
     if (r.type === "cart") openDrawer("cart");
     if (ctx.account) accountPage(document.querySelector("[data-account]"));
     document.body.classList.add("is-ready");

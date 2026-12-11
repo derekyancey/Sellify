@@ -20,7 +20,7 @@ const KINDS: { type: AutomationType; title: string; icon: typeof Mail; desc: str
 export default function Automations() {
   const { site } = useSite(); const s = site!;
   const sp = useStorePath();
-  const { data, loading, error, reload } = useAsync(async () => ({ autos: await list("automations", s.$id), templates: await list("templates", s.$id) }), [s.$id]);
+  const { data, loading, error, reload } = useAsync(async () => ({ autos: await list("automations", s.$id), templates: (await list("templates", s.$id)).filter(t => !t.kind) }), [s.$id]);
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<{ mode: string; results: any[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);

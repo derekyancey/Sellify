@@ -16,7 +16,7 @@ export default function Campaigns() {
   const { site } = useSite(); const s = site!;
   const sp = useStorePath();
   const { data, loading, error, reload } = useAsync(async () => {
-    const [campaigns, templates, segments, customers] = await Promise.all([list("campaigns", s.$id), list("templates", s.$id), list("segments", s.$id), list("customers", s.$id)]);
+    const [campaigns, templates, segments, customers] = await Promise.all([list("campaigns", s.$id), list("templates", s.$id).then(r => r.filter(t => !t.kind)), list("segments", s.$id), list("customers", s.$id)]);
     return { campaigns, templates, segments, customers };
   }, [s.$id]);
   const [editing, setEditing] = useState<Partial<Campaign> | null>(null);

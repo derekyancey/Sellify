@@ -480,6 +480,36 @@ def email_test(b):
     return {"ok": True, "id": res.get("id"), "to": site["ownerEmail"]}
 
 
+def _email_template(site_id, kind):
+    """The store's saved design for an order email, or None for the built-in one."""
+    from appwrite.query import Query
+    try:
+        rows = _db().list_rows("yancey", "templates", queries=[Query.equal("siteId", site_id), Query.equal("kind", kind), Query.limit(1)]).rows
+    except Exception:  # noqa: BLE001 - no `kind` column yet
+        return None
+    return {"subject": _get(rows[0], "subject"), "html": _get(rows[0], "html")} if rows and _get(rows[0], "html") else None
+
+
+def email_order_test(b):
+    """'Send test' from the Order emails editor: renders the unsaved design with a sample order and mails it to the owner."""
+    site, kind, html_body = need(b, "site", "kind", "html")
+    if kind not in emails.SYSTEM_KINDS:
+        raise HttpError("Unknown email type")
+    if not emails.can_send(site):
+        raise HttpError("Finish email setup for this site first (Settings → Email)", 409)
+    sample = emails.sample_order(site)
+    try:
+        from appwrite.query import Query
+        rows = _db().list_rows("yancey", "branding", queries=[Query.equal("siteId", site.get("$id")), Query.limit(1)]).rows
+        sample["logoUrl"] = (_get(rows[0], "logo") or None) if rows else None
+    except Exception:  # noqa: BLE001
+        pass
+    subject, body_html, text = emails.render_custom(site, {"subject": "[Test] " + (b.get("subject") or "Order email"), "html": html_body},
+                                                    sample, site.get("currency"), "1Z999AA10123456784" if kind == "shipped" else None)
+    res = emails.send(site, site["ownerEmail"], subject, body_html, text)
+    return {"ok": True, "id": res.get("id"), "to": site["ownerEmail"]}
+
+
 def email_order(b):
     """Customer notifications sent from the dashboard (currently: shipped)."""
     site, order = need(b, "site", "order")
@@ -487,7 +517,7 @@ def email_order(b):
         raise HttpError("Finish email setup for this site first (Settings → Email)", 409)
     if not order.get("customerEmail"):
         raise HttpError("This order has no customer email")
-    subject, body_html, text = emails.order_shipped(site, order, b.get("tracking"))
+    subject, body_html, text = emails.order_shipped(site, order, b.get("tracking"), _email_template(site.get("$id") or order.get("siteId"), "shipped"))
     res = emails.send(site, order["customerEmail"], subject, body_html, text, idempotency_key=f"shipped-{order.get('$id')}")
     return {"ok": True, "id": res.get("id")}
 
@@ -684,6 +714,7 @@ ROUTES = {
     "/email/status": email_status,
     "/email/test": email_test,
     "/email/order": email_order,
+    "/email/order-test": email_order_test,
     "/email/recovery": email_recovery,
     "/email/campaign": email_campaign,
     "/import/products": _import("products"),
