@@ -50,17 +50,19 @@ const FONTS = `<link href="https://fonts.googleapis.com/css2?family=Inter:wght@4
 export const downloadEmail = (banner: string) => `
 ${FONTS}
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#000000;font-family:${SANS}">
-  <tr><td align="center" style="padding:40px 12px">
-    <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%"><tr><td style="padding:0 40px">
-      <table width="100%" cellpadding="0" cellspacing="0">
-        ${banner ? `<tr><td style="padding:0 0 32px"><img src="${banner}" width="520" style="display:block;width:100%;height:auto" alt="{{store_name}}"/></td></tr>` : `<tr><td align="center" style="padding:0 0 36px"><img src="{{logo_url}}" width="220" style="display:block;width:220px;max-width:70%;height:auto;margin:0 auto" alt="{{store_name}}"/></td></tr>`}
-        <tr><td style="font-family:${SANS};font-size:40px;font-weight:700;line-height:1.15;color:#ffffff;padding-bottom:8px"><span style="color:#e9b0ff">Thank You,</span> {{first_name}}!</td></tr>
-        <tr><td style="font-family:${SANS};font-size:18px;color:#ffffff;padding-bottom:28px">Download your files below</td></tr>
-        <tr><td>{{downloads_cards}}</td></tr>
-        <tr><td style="padding-top:28px"><a href="{{download_all_url}}" style="display:block;text-align:center;background:#e9b0ff;color:#000000;text-decoration:none;font-family:${SANS};font-size:24px;font-weight:700;padding:20px 0;border-radius:14px">Download All</a></td></tr>
-        <tr><td align="center" style="padding-top:32px;font-family:${MONO};font-size:12px;line-height:1.6;color:#71717a">Order #{{order_number}}<br/>Links work for 5 downloads each.<br/>Questions? Just reply to this email.</td></tr>
-      </table>
-    </td></tr></table>
+  <tr><td align="center" style="padding:0">
+    <table width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%">
+      ${banner ? `<tr><td style="padding:0"><img src="${banner}" width="640" style="display:block;width:100%;height:auto;border:0" alt="{{store_name}}"/></td></tr>` : `<tr><td align="center" style="padding:36px 28px 0"><img src="{{logo_url}}" width="320" style="display:block;width:320px;max-width:80%;height:auto;margin:0 auto" alt="{{store_name}}"/></td></tr>`}
+      <tr><td style="padding:32px 28px 48px">
+        <table width="100%" cellpadding="0" cellspacing="0">
+          <tr><td style="font-family:${SANS};font-size:32px;font-weight:700;line-height:1.15;color:#ffffff;padding-bottom:8px"><span style="color:#e9b0ff">Thank You,</span> {{first_name}}!</td></tr>
+          <tr><td style="font-family:${SANS};font-size:18px;color:#ffffff;padding-bottom:28px">Download your files below</td></tr>
+          <tr><td>{{downloads_cards}}</td></tr>
+          <tr><td style="padding-top:28px"><a href="{{download_all_url}}" style="display:block;text-align:center;background:#e9b0ff;color:#000000;text-decoration:none;font-family:${SANS};font-size:24px;font-weight:700;padding:20px 0;border-radius:14px">Download All</a></td></tr>
+          <tr><td align="center" style="padding-top:32px;font-family:${MONO};font-size:12px;line-height:1.6;color:#71717a">Order #{{order_number}}<br/>Links work for 5 downloads each.<br/>Questions? Just reply to this email.</td></tr>
+        </table>
+      </td></tr>
+    </table>
   </td></tr>
 </table>`.trim();
 

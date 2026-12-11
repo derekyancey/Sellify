@@ -90,6 +90,8 @@ def _complete(req, store, result, log=print):
             return result
         sent = []
         order["logoUrl"] = store.branding_logo(order["siteId"])
+        if emails.get(site, "themeId") == "moonbear" and emails.get(site, "domain"):
+            order["bannerUrl"] = f"https://{emails.get(site, 'domain')}/banner.jpg"   # the storefront Worker serves the theme's banner
         if emails.get(site, "emailReceipts") is not False and order.get("customerEmail"):
             emails.send(site, order["customerEmail"], *emails.order_receipt(site, order, store.email_template(order["siteId"], "receipt")), idempotency_key=f"receipt-{order['$id']}")
             sent.append("receipt")
