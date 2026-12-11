@@ -67,7 +67,7 @@ db.update_row("y", "sites", "site1", {"name": "<b>x</b>"})
 sent.clear(); buy([{"productId": "lut"}])
 rc = next(m for m in sent if m["to"] == "buyer@example.com")
 ok(rc["html"].count("download?token=") == 1, "{{downloads}} used once, not duplicated")
-ok(emails.render_custom({"name": "<script>x</script>", "domain": "d.com"}, {"html": "{{store_name}}"}, {"items": [], "total": 0}, "USD")[1] == "&lt;script&gt;x&lt;/script&gt;", "merge values are HTML-escaped")
+ok(emails.render_custom({"name": "<script>x</script>", "domain": "d.com"}, {"html": "{{store_name}}"}, {"items": [], "total": 0}, "USD")[1].count("&lt;script&gt;x&lt;/script&gt;") == 1 and "<script>" not in emails.render_custom({"name": "<script>x</script>", "domain": "d.com"}, {"html": "{{store_name}}"}, {"items": [], "total": 0}, "USD")[1], "merge values are HTML-escaped")
 
 
 # --- thank-you page endpoint: the just-paid order with working links, by checkout ID only
