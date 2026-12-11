@@ -109,8 +109,7 @@ class Store:
         subtotal = round(sum(l["price"] * l["quantity"] for l in lines), 2)
         discount = self.discount(site_id, code, subtotal) if code else None
         total = round(subtotal - (discount["amount"] if discount else 0), 2)
-        if total <= 0:
-            raise HttpError("Cart total must be above zero")
+        total = max(total, 0.0)  # a free product or a 100% code: the route sends these to the free checkout
         return {"lines": lines, "subtotal": subtotal, "discount": discount, "total": total}
 
     def discount(self, site_id, code, subtotal):

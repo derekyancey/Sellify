@@ -243,9 +243,21 @@
     var success = abs(opts.successUrl || cfg.successUrl);
     var cancel = abs(opts.cancelUrl || location.href);
     var extra = { email: opts.email, discountCode: opts.discountCode || undefined, acceptsMarketing: !!opts.acceptsMarketing };
-    var res = provider === "paypal"
-      ? await call("/paypal/create", Object.assign({ siteId: cfg.site, items: items, returnUrl: success, cancelUrl: cancel }, extra))
-      : await call("/stripe/session", Object.assign({ siteId: cfg.site, items: items, successUrl: success, cancelUrl: cancel }, extra));
+    var send = function () {
+      return provider === "paypal"
+        ? call("/paypal/create", Object.assign({ siteId: cfg.site, items: items, returnUrl: success, cancelUrl: cancel }, extra))
+        : call("/stripe/session", Object.assign({ siteId: cfg.site, items: items, successUrl: success, cancelUrl: cancel }, extra));
+    };
+    var res;
+    try { res = await send(); }
+    catch (e) {
+      // Free orders (no payment) need an email to send the download to.
+      if (extra.email || !/email address/i.test(String(e && e.message))) throw e;
+      var typed = window.prompt("This one's free. Enter your email and we'll send your download:");
+      if (!typed) throw new Error("Enter your email address so we can send your download");
+      extra.email = typed.trim();
+      res = await send();
+    }
     location.href = res.url;
   }
 

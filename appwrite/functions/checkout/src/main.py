@@ -5,6 +5,8 @@ checkout: PUBLIC Appwrite Function your storefronts call to take payments.
   POST /stripe/webhook   Stripe calls this (checkout.session.completed / async_payment_succeeded)
   POST /paypal/create    {siteId, items, returnUrl, cancelUrl}                                 -> {url, paypalOrderId}
   POST /paypal/capture   {paypalOrderId}  called from your return page                        -> {orderId, number}
+  (a cart that totals zero, free products or a 100% code, skips Stripe/PayPal: it needs an email, makes the order
+   at once and returns the success URL; the receipt email carries the download links)
   POST /config           {siteId} -> which providers are enabled (so storefronts can show the right buttons)
   POST /discount         {siteId, items, code} -> preview a discount code
   GET|POST /unsubscribe  ?s=siteId&c=customerId&t=token   one-click unsubscribe from marketing email
@@ -28,6 +30,7 @@ import datetime as dt
 import html
 import json
 import os
+import re
 import sys
 from urllib.parse import parse_qs, urlparse
 
@@ -40,6 +43,8 @@ import feed  # noqa: E402
 import payments  # noqa: E402
 import r2  # noqa: E402
 from errors import HttpError  # noqa: E402
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 from store import Store, a  # noqa: E402
 
 
@@ -97,6 +102,21 @@ def _complete(req, store, result, log=print):
     return result
 
 
+def _free_checkout(req, store, site, cart, success, currency):
+    """A cart that totals zero never reaches Stripe or PayPal (they refuse $0): take the email, make the order now."""
+    b = _json(req)
+    email = str(b.get("email") or "").strip().lower()
+    if not EMAIL_RE.match(email) or len(email) > 254:
+        raise HttpError("Enter your email address so we can send your download", 422)
+    if any(l["quantity"] > 1 for l in cart["lines"]):
+        raise HttpError("Free items are limited to one each", 422)
+    checkout_id = store.create_checkout(a(site, "$id"), "free", cart, currency, email, b.get("acceptsMarketing"))
+    result = store.finalize(checkout_id, "free", f"free-{checkout_id}", email, None, 0.0)
+    _complete(req, store, result)
+    sep = "&" if "?" in success else "?"
+    return {"url": f"{success}{sep}checkout={checkout_id}", "checkoutId": checkout_id, "free": True}
+
+
 def _safe_url(url, site, field):
     """Only redirect back to the store's own domain (or explicitly allowed hosts) to prevent open redirects."""
     if not url:
@@ -131,6 +151,8 @@ def stripe_session(req):
     cancel = _safe_url(b.get("cancelUrl"), site, "cancelUrl")
     cart = store.price_cart(a(site, "$id"), b.get("items"), b.get("discountCode"))
     currency = a(site, "currency") or "USD"
+    if cart["total"] <= 0:
+        return _free_checkout(req, store, site, cart, success, currency)
     checkout_id = store.create_checkout(a(site, "$id"), "stripe", cart, currency, b.get("email"), b.get("acceptsMarketing"))
     sep = "&" if "?" in success else "?"
     session_id, url = payments.stripe_session(checkout_id, cart["lines"], currency, f"{success}{sep}checkout={checkout_id}",
@@ -177,6 +199,8 @@ def paypal_create(req):
     cancel = _safe_url(b.get("cancelUrl"), site, "cancelUrl")
     cart = store.price_cart(a(site, "$id"), b.get("items"), b.get("discountCode"))
     currency = a(site, "currency") or "USD"
+    if cart["total"] <= 0:
+        return _free_checkout(req, store, site, cart, ret, currency)
     checkout_id = store.create_checkout(a(site, "$id"), "paypal", cart, currency, b.get("email"), b.get("acceptsMarketing"))
     order_id, url = payments.paypal_create(checkout_id, cart["lines"], cart["total"], currency, ret, cancel, a(site, "name"),
                                            cart["subtotal"], cart["discount"])
