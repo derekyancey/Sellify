@@ -144,7 +144,7 @@ Refresh tokens live in the `connections` table, which has no client permissions,
    | --- | --- |
    | `UNSUBSCRIBE_SECRET` | Any long random string (same value on `site-ops`) |
    | `STRIPE_SECRET_KEY` | Stripe → Developers → API keys (start with `sk_test_…`) |
-   | `STRIPE_WEBHOOK_SECRET` | Stripe → Developers → Webhooks → Add endpoint `https://<checkout function domain>/stripe/webhook`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `checkout.session.expired`. Copy the `whsec_…` value. |
+   | `STRIPE_WEBHOOK_SECRET` | Stripe → Developers → Webhooks → Add endpoint `https://<checkout function domain>/stripe/webhook`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `checkout.session.expired`. Copy the `whsec_…` value. Each endpoint has its own secret: if more than one points at the webhook URL, put all of them here, comma-separated. |
    | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | [developer.paypal.com](https://developer.paypal.com) → Apps & Credentials |
    | `PAYPAL_ENV` | `sandbox` while testing, `live` when you launch |
    | `SHIP_TO_COUNTRIES` | Optional, e.g. `US,CA`. Asks buyers for a shipping address. |
