@@ -11,7 +11,7 @@ Routes (all POST with a JSON body, called via functions.createExecution from the
   /google/oauth/start | /google/oauth/finish | /google/connection | /google/disconnect | /google/properties
   /seo/crawl
   /payments/refund
-  /email/setup | /email/status | /email/test | /email/order | /email/recovery | /email/campaign
+  /email/setup | /email/status | /email/test | /email/order | /email/receipt | /email/recovery | /email/campaign
   /import/products | /import/customers | /import/orders   (Shopify CSV rows; idempotent upserts)
   /import/images | /import/summary
   /urls/scan | /import/content | /import/redirects | /import/shopify-redirects
@@ -538,6 +538,96 @@ def email_order(b):
     return {"ok": True, "id": res.get("id")}
 
 
+def _field(obj, key):
+    """Read a row field from an SDK model or a dict (row data lives under .data on models)."""
+    if isinstance(obj, dict):
+        return obj.get(key)
+    data = getattr(obj, "data", None)
+    if isinstance(data, dict) and key in data:
+        return data[key]
+    return getattr(obj, key.lstrip("$"), None)
+
+
+def _receipt_downloads(db, order_id, items):
+    """The order's download links for a resent receipt: one per download record, with a fresh 7-day expiry when the
+    old one has run out (the download count is kept, so the per-item limit still applies). Revoked records (refunds)
+    and used-up ones get no link. Returns (downloads for emails.order_receipt, titles that are used up)."""
+    import datetime as dt
+    import downloads as dl
+    from appwrite.query import Query
+    rows = db.list_rows("yancey", "downloads", queries=[Query.equal("orderId", order_id), Query.limit(100)]).rows
+    now = dt.datetime.now(dt.timezone.utc)
+    products, out, used_up = {}, [], []
+    for rec in rows:
+        if _field(rec, "revokedAt"):
+            continue
+        rid, pid, vid = _field(rec, "$id"), _field(rec, "productId"), _field(rec, "variantId")
+        item = next((i for i in items if i.get("productId") == pid and (not vid or i.get("variantId") == vid)), {})
+        if pid not in products:
+            try:
+                products[pid] = db.get_row("yancey", "products", pid)
+            except Exception:  # noqa: BLE001 - product deleted since the sale
+                products[pid] = None
+        p = products[pid]
+        variants = _field(p, "variants") if p is not None else None
+        variants = json.loads(variants) if isinstance(variants, str) else (variants or [])
+        v = next((x for x in variants if x.get("id") == vid), None) if vid else None
+        has_file = bool((v or {}).get("deliverableFileId") or (p is not None and _field(p, "deliverableFileId")))
+        title = item.get("title") or (_field(p, "title") if p is not None else None) or "Your download"
+        if (_field(rec, "downloadCount") or 0) >= (_field(rec, "maxDownloads") or dl.MAX_DOWNLOADS):
+            used_up.append(title)
+            continue
+        expires = _field(rec, "expiresAt")
+        if has_file and (not expires or dl.epoch(expires) <= dl.epoch(now) + 3600):
+            expires = dl.new_expiry(now).isoformat()
+            db.update_row("yancey", "downloads", rid, {"expiresAt": expires})
+        out.append({"download": {"expiresAt": expires}, "title": title, "hasFile": has_file,
+                    "token": dl.make_token(rid, order_id, pid, expires) if has_file else None})
+    return out, used_up
+
+
+def email_receipt(b):
+    """'Resend receipt' on an order: the paid order's receipt again, to the buyer, with working download links."""
+    import time
+    import downloads as dl
+    from appwrite.query import Query
+    site, order_in = need(b, "site", "order")
+    if not emails.can_send(site):
+        raise HttpError("Finish email setup for this site first (Settings → Email)", 409)
+    db = _db()
+    try:
+        row = db.get_row("yancey", "orders", str(order_in.get("$id") or ""))  # the stored order, not the browser's copy
+    except Exception:  # noqa: BLE001
+        raise HttpError("Order not found", 404)
+    if _field(row, "siteId") != site.get("$id"):
+        raise HttpError("This order belongs to another store", 403)
+    email = _field(row, "customerEmail")
+    if not email:
+        raise HttpError("This order has no customer email")
+    if _field(row, "financialStatus") not in ("paid", "partially_refunded"):
+        raise HttpError("Only paid orders have a receipt to send")
+    items = _field(row, "items")
+    items = json.loads(items) if isinstance(items, str) else (items or [])
+    order_id = _field(row, "$id")
+    order = {k: _field(row, k) for k in ("number", "total", "subtotal", "customerName", "customerEmail", "discountCode",
+                                         "discountAmount", "shippingTotal", "taxTotal", "currency", "siteId")}
+    order.update({"$id": order_id, "items": items})
+    if not dl.configured():
+        raise HttpError("DOWNLOAD_LINK_SECRET is not set on the site-ops function, so download links can't be signed", 500)
+    order["downloads"], used_up = _receipt_downloads(db, order_id, items)
+    try:
+        rows = db.list_rows("yancey", "branding", queries=[Query.equal("siteId", site.get("$id")), Query.limit(1)]).rows
+        order["logoUrl"] = (_field(rows[0], "logo") or None) if rows else None
+    except Exception:  # noqa: BLE001
+        pass
+    if site.get("themeId") == "moonbear" and site.get("domain"):
+        order["bannerUrl"] = f"https://{site['domain']}/banner.jpg"  # the storefront Worker serves the theme's banner
+    subject, body_html, text = emails.order_receipt(site, order, _email_template(site.get("$id"), "receipt"))
+    # A double click inside the same minute sends one email; clicking again later sends another.
+    res = emails.send(site, email, subject, body_html, text, idempotency_key=f"receipt-resend-{order_id}-{int(time.time() // 60)}")
+    return {"ok": True, "id": res.get("id"), "to": email, "links": sum(1 for d in order["downloads"] if d["token"]), "usedUp": used_up}
+
+
 def email_recovery(b):
     site, checkout = need(b, "site", "checkout")
     if not emails.can_send(site):
@@ -730,6 +820,7 @@ ROUTES = {
     "/email/status": email_status,
     "/email/test": email_test,
     "/email/order": email_order,
+    "/email/receipt": email_receipt,
     "/email/order-test": email_order_test,
     "/email/recovery": email_recovery,
     "/email/campaign": email_campaign,

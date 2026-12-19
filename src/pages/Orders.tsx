@@ -2,7 +2,7 @@ import { fullTitle, orderDate } from "../lib/types";
 import { useSort } from "../lib/useSort";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Download, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Mail, Plus, Trash2, Upload } from "lucide-react";
 import { storeSlug, useSite, useStorePath } from "../context/Site";
 import { createOrder, list, ops, update } from "../lib/data";
 import { useAsync } from "../lib/useAsync";
@@ -79,6 +79,17 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
     try { const next = await update("orders", o.$id, patch); setSelected(next); reload(); }
     catch (e: any) { setActionError(e.message); } finally { setBusy(false); }
   };
+  const [notice, setNotice] = useState<string | null>(null);
+  const canReceipt = s.emailStatus === "verified";
+  const resendReceipt = async (o: Order) => {
+    if (!confirm(`Email the receipt${o.items.length ? " and download links" : ""} for order #${o.number} to ${o.customerEmail} again?`)) return;
+    setBusy(true); setActionError(null); setNotice(null);
+    try {
+      const res = await ops("/email/receipt", { site: s, order: o });
+      setNotice(`Receipt sent to ${res.to}${res.links ? ` with ${res.links} download link${res.links > 1 ? "s" : ""}` : ""}.`
+        + (res.usedUp?.length ? ` No link for ${res.usedUp.join(", ")}: its downloads are used up.` : ""));
+    } catch (e: any) { setActionError(e.message); } finally { setBusy(false); }
+  };
   const refund = async (o: Order) => {
     const auto = (o.paymentProvider === "stripe" || o.paymentProvider === "paypal") && o.paymentRef;
     const msg = auto ? `Refund ${money(o.total, s.currency)} to ${o.customerName} through ${providerLabel[o.paymentProvider!]}?`
@@ -125,8 +136,10 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
         )}
       </Card>
 
-      <Modal open={!!selected} onClose={() => { setSelected(null); setActionError(null); }} title={selected ? `Order #${selected.number}` : ""}
+      <Modal open={!!selected} onClose={() => { setSelected(null); setActionError(null); setNotice(null); }} title={selected ? `Order #${selected.number}` : ""}
         footer={selected && <>
+          {canReceipt && selected.customerEmail && (selected.financialStatus === "paid" || selected.financialStatus === "partially_refunded") &&
+            <Button variant="ghost" disabled={busy} onClick={() => resendReceipt(selected)}><Mail className="size-4" />Resend receipt</Button>}
           {selected.financialStatus === "pending" && <Button disabled={busy} onClick={() => setStatus(selected, { financialStatus: "paid" })}>Mark as paid</Button>}
           {selected.financialStatus === "paid" && <Button variant="ghost" disabled={busy} onClick={() => refund(selected)}>Refund</Button>}
           {selected.fulfillmentStatus === "unfulfilled" && <Button variant="ghost" onClick={() => setStatus(selected, { fulfillmentStatus: "cancelled" })}>Cancel</Button>}
@@ -134,6 +147,7 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
         </>}>
         {selected && <>
           {actionError && <ErrorBox error={actionError} />}
+          {notice && <div className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</div>}
           <div className="flex flex-wrap items-center gap-2"><FinStatus s={selected.financialStatus} /><FulStatus s={selected.fulfillmentStatus} /><span className="text-sm text-zinc-500">{dateTime(orderDate(selected))}</span></div>
           <div className="text-sm text-zinc-600">Paid via <strong>{providerLabel[selected.paymentProvider ?? "manual"]}</strong>
             {paymentLink(selected) && <> · <a className="underline" href={paymentLink(selected)!} target="_blank" rel="noreferrer">view payment</a></>}</div>
