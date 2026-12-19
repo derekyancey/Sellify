@@ -75,8 +75,11 @@ def verify_stripe_signature(payload: str, header: str, secret: str, tolerance=30
         raise HttpError("Missing Stripe signature", 400)
     if abs(time.time() - int(ts)) > tolerance:
         raise HttpError("Stripe signature too old", 400)
-    expected = hmac.new(secret.encode(), f"{ts}.{payload}".encode(), hashlib.sha256).hexdigest()
-    if not any(hmac.compare_digest(expected, s) for s in sigs):
+    # Several endpoints (e.g. two in the Stripe dashboard) can point here, each with its own secret: accept any of
+    # them, comma-separated, and ignore whitespace pasted along with the secret.
+    secrets = [s.strip() for s in secret.split(",") if s.strip()]
+    expected = [hmac.new(k.encode(), f"{ts}.{payload}".encode(), hashlib.sha256).hexdigest() for k in secrets]
+    if not any(hmac.compare_digest(e, s) for e in expected for s in sigs):
         raise HttpError("Invalid Stripe signature", 400)
 
 
