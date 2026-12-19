@@ -142,7 +142,6 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
             <Button variant="ghost" disabled={busy} onClick={() => resendReceipt(selected)}><Mail className="size-4" />Resend receipt</Button>}
           {selected.financialStatus === "pending" && <Button disabled={busy} onClick={() => setStatus(selected, { financialStatus: "paid" })}>Mark as paid</Button>}
           {selected.financialStatus === "paid" && <Button variant="ghost" disabled={busy} onClick={() => refund(selected)}>Refund</Button>}
-          {selected.fulfillmentStatus === "unfulfilled" && <Button variant="ghost" onClick={() => setStatus(selected, { fulfillmentStatus: "cancelled" })}>Cancel</Button>}
           {selected.fulfillmentStatus === "unfulfilled" && <Button variant="primary" loading={busy} onClick={() => fulfil(selected)}>Mark fulfilled</Button>}
         </>}>
         {selected && <>
