@@ -50,6 +50,8 @@ export default function EmailSetup({ site }: { site: Site }) {
     setNote(site.cloudflareZoneId
       ? `Added ${res.addedToCloudflare.length} DNS record(s) to Cloudflare${res.alreadyPresent.length ? ` (${res.alreadyPresent.length} were already there)` : ""}. Verification usually takes a few minutes.`
       : "Add the records below at your DNS provider, then click Check verification.");
+    if (res.failed?.length)
+      setErr(`Cloudflare refused ${res.failed.map((f: { record: string; error: string }) => `${f.record} (${f.error})`).join("; ")}. Add ${res.failed.length > 1 ? "them" : "it"} by hand from the table below.`);
   });
 
   const check = () => run("check", async () => {

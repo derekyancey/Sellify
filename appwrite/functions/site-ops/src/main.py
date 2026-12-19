@@ -116,11 +116,27 @@ def need(body, *keys):
     return [body[k] for k in keys]
 
 
+def caa_data(content):
+    """'0 issue "letsencrypt.org"' -> Cloudflare's CAA fields (it refuses CAA sent as plain content)."""
+    parts = str(content or "").strip().split(None, 2)
+    if len(parts) != 3 or not parts[0].isdigit():
+        raise HttpError(f'CAA record must look like 0 issue "ca.example": {content!r}')
+    return {"flags": int(parts[0]), "tag": parts[1], "value": parts[2].strip().strip('"')}
+
+
+def _same_content(a, b):
+    """Compare record contents the way Cloudflare and Resend may each write them (quotes, spacing, case)."""
+    norm = lambda v: " ".join(str(v or "").replace('"', " ").split()).lower().rstrip(".")
+    return norm(a) == norm(b)
+
+
 def dns_payload(rec, domain=None):
     name = rec.get("name") or "@"
     if name == "@" and domain:
         name = domain
     out = {"type": rec["type"], "name": name, "content": rec["content"], "ttl": int(rec.get("ttl") or 1)}
+    if rec["type"] == "CAA":
+        out["data"] = caa_data(out.pop("content"))
     if rec["type"] in ("A", "AAAA", "CNAME"):
         out["proxied"] = bool(rec.get("proxied"))
     if rec["type"] == "MX":
@@ -440,24 +456,24 @@ def email_setup(b):
     existing = next((d for d in emails.resend("GET", "/domains").get("data", []) if d.get("name") == domain), None)
     d = emails.resend("GET", f"/domains/{existing['id']}") if existing else emails.resend("POST", "/domains", {"name": domain})
     records = _email_records(domain, d)
-    added, skipped = [], []
+    added, skipped, failed = [], [], []
     if b.get("zoneId"):
         current = cf("GET", f"/zones/{b['zoneId']}/dns_records", params={"per_page": 500})
-        have = {(r["type"], r["name"].lower(), r["content"].strip('"')) for r in current}
         for r in records:
-            key = (r["type"], r["name"].lower(), (r["value"] or "").strip('"'))
-            if key in have:
+            if any(c["type"] == r["type"] and c["name"].lower() == r["name"].lower() and _same_content(c.get("content"), r["value"])
+                   for c in current):
                 skipped.append(r["name"]); continue
-            rec = {"type": r["type"], "name": r["name"], "content": r["value"], "ttl": 1}
-            if r["type"] == "MX":
-                rec["priority"] = int(r.get("priority") or 10)
-            cf("POST", f"/zones/{b['zoneId']}/dns_records", json=rec)
-            added.append(f"{r['type']} {r['name']}")
+            try:  # one record Cloudflare refuses must not stop the domain from being saved; the UI lists it to add by hand
+                cf("POST", f"/zones/{b['zoneId']}/dns_records",
+                   json=dns_payload({"type": r["type"], "name": r["name"], "content": r["value"], "priority": r.get("priority")}))
+                added.append(f"{r['type']} {r['name']}")
+            except HttpError as e:
+                failed.append({"record": f"{r['type']} {r['name']}", "error": str(e)})
     try:
         emails.resend("POST", f"/domains/{d['id']}/verify")
     except HttpError:
         pass  # verification is retried by Resend; status shows the result
-    return {"domainId": d["id"], "status": _status(d), "records": records, "addedToCloudflare": added, "alreadyPresent": skipped}
+    return {"domainId": d["id"], "status": _status(d), "records": records, "addedToCloudflare": added, "alreadyPresent": skipped, "failed": failed}
 
 
 def email_status(b):
