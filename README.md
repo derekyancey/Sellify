@@ -217,6 +217,21 @@ and the button uses one download and redirects to a 5-minute private R2 URL. Exp
 tampered links get 410/403 and never the file. Add **`charge.refunded`** to the Stripe webhook's events so refunds made
 in Stripe also revoke links. Tests: `python appwrite/tests/test_downloads.py`.
 
+## Bundles and All access
+
+A product becomes a bundle under **Products → (product) → Bundle**:
+
+- **Choose products:** search and add any number of products (`products.bundleProductIds`, a JSON list). A bundle inside a
+  bundle counts as its products; repeats are delivered once. A product with no file yet shows as "coming soon" until it has one.
+- **All access** (`products.bundleAll`): every active or unlisted product with a download file, other bundles excluded. It is
+  worked out each time the buyer looks, so products added (or given a file) later appear in their account automatically.
+
+After a paid order, a bundle line gets one `downloads` row per included product (`bundleId` = the bundle), each with the
+usual signed link, limit and refund revocation. A bundle can also keep a file of its own, which is delivered as well.
+The receipt shows a bundle as one line ("All access · 26 files") that opens the order's downloads page, and says the bundle
+stays in the buyer's account. The thank-you page and **Account** list each file under the bundle, with a search box for long
+bundles. The account page renews expired links in one bulk write. Tests: `python appwrite/tests/test_bundles.py`.
+
 ## Automations and product feeds
 
 - **Automations** (`appwrite/functions/site-ops/src/automations.py`): the `site-ops` function runs every hour (`"interval": 60` in `appwrite.json`; the free plan allows hourly or longer, and cron needs a paid plan), and those scheduled runs send due automation emails. This keeps Yancey within Appwrite's free plan of 2 functions.

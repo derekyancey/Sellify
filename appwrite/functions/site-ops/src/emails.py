@@ -98,20 +98,35 @@ def _text(heading, intro, items, total, currency):
 
 # --------------------------------------------------------------------------- download links in order emails
 def _order_downloads(order):
-    """[{title, hasFile, url, expires}] for the digital items of an order (links need DOWNLOAD_LINK_SECRET + CHECKOUT_PUBLIC_URL)."""
+    """[{title, hasFile, url, expires, files}] for the digital items of an order (links need DOWNLOAD_LINK_SECRET +
+    CHECKOUT_PUBLIC_URL). A bundle is one entry whose url is the order's downloads page (order["downloadsUrl"]),
+    with files = how many of its products have a file, so a 100-product bundle is one line, not 100 links."""
     import downloads as dl
+    import datetime as _dt
+    def when(exp):
+        try:
+            return _dt.datetime.fromtimestamp(dl.epoch(exp), _dt.timezone.utc).strftime("%B %-d, %Y") if exp else None
+        except Exception:  # noqa: BLE001
+            return None
     out = []
     for d in order.get("downloads") or []:
+        if d.get("bundle"):
+            parts = d.get("parts") or []
+            files = sum(1 for x in parts if x.get("hasFile", True))
+            exp = next((get(x.get("download"), "expiresAt") for x in parts if x.get("download") is not None), None)
+            out.append({"title": d.get("title") or "Your bundle", "hasFile": files > 0, "url": order.get("downloadsUrl"),
+                        "expires": when(exp), "files": files, "all": bool(d.get("all"))})
+            continue
         url = d.get("url") or (dl.link(d["token"]) if d.get("token") else None)
         rec = d.get("download")
         exp = get(rec, "expiresAt") if rec is not None else d.get("expiresAt")
-        try:
-            import datetime as _dt
-            expires = _dt.datetime.fromtimestamp(dl.epoch(exp), _dt.timezone.utc).strftime("%B %-d, %Y") if exp else None
-        except Exception:  # noqa: BLE001
-            expires = None
-        out.append({"title": d.get("title") or "Your download", "hasFile": bool(d.get("hasFile", True)), "url": url, "expires": expires})
+        out.append({"title": d.get("title") or "Your download", "hasFile": bool(d.get("hasFile", True)), "url": url, "expires": when(exp), "files": None})
     return out
+
+
+def _files_label(d):
+    n = d["files"]
+    return ("All access · " if d.get("all") else "") + f"{n} file{'s' if n != 1 else ''}"
 
 
 def downloads_html(order):
@@ -122,10 +137,12 @@ def downloads_html(order):
     rows = []
     for d in items:
         if d["url"] and d["hasFile"]:
-            rows.append(f'<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7">{e(d["title"])}</td>'
+            label = "View files" if d["files"] is not None else "Download"
+            sub = f'<div style="font-size:12px;color:#71717a">{e(_files_label(d))}</div>' if d["files"] is not None else ""
+            rows.append(f'<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7">{e(d["title"])}{sub}</td>'
                         f'<td style="padding:10px 0;border-top:1px solid #e4e4e7;text-align:right">'
                         f'<a href="{e(d["url"], quote=True)}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;'
-                        f'padding:9px 16px;border-radius:8px;font-weight:600">Download</a></td></tr>')
+                        f'padding:9px 16px;border-radius:8px;font-weight:600">{label}</a></td></tr>')
         else:
             rows.append(f'<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7">{e(d["title"])}</td>'
                         f'<td style="padding:10px 0;border-top:1px solid #e4e4e7;text-align:right;color:#71717a">Coming soon. We\'ll email it when it\'s ready.</td></tr>')
@@ -149,7 +166,11 @@ def downloads_cards_html(order):
     e = html.escape
     rows = []
     for d in _order_downloads(order):
-        if d["url"] and d["hasFile"]:
+        if d["url"] and d["hasFile"] and d["files"] is not None:
+            action = (f'<div style="font-family:{MONO};font-size:14px;color:#a1a1aa;padding-bottom:8px">{e(_files_label(d))}</div>'
+                      f'<a href="{e(d["url"], quote=True)}" style="font-family:{MONO};font-size:20px;color:{ACCENT};'
+                      f'text-decoration:none">View &amp; download</a>')
+        elif d["url"] and d["hasFile"]:
             action = (f'<a href="{e(d["url"], quote=True)}" style="font-family:{MONO};font-size:20px;color:{ACCENT};'
                       f'text-decoration:none">Download</a>')
         else:
@@ -169,7 +190,8 @@ def download_all_url(site, order):
 def downloads_text(order):
     lines = []
     for d in _order_downloads(order):
-        lines.append(f"{d['title']}: {d['url']}" if d["url"] and d["hasFile"] else f"{d['title']}: coming soon, we'll email it when it's ready")
+        name = f"{d['title']} ({_files_label(d)})" if d["files"] is not None else d["title"]
+        lines.append(f"{name}: {d['url']}" if d["url"] and d["hasFile"] else f"{name}: coming soon, we'll email it when it's ready")
     return ("Your downloads\n" + "\n".join(lines)) if lines else ""
 
 
@@ -237,6 +259,7 @@ def _dark_receipt(site, order, cur):
     first = (name.title() if name.islower() else name).split(" ")[0]
     store = e(get(site, "senderName") or get(site, "name") or "")
     url = download_all_url(site, order)
+    keep = _keep_note(site, order)
     banner, logo = order.get("bannerUrl"), order.get("logoUrl")
     if banner:
         head = f'<tr><td style="padding:0"><img src="{e(banner, quote=True)}" width="640" alt="{store}" style="display:block;width:100%;height:auto;border:0"></td></tr>'
@@ -254,15 +277,23 @@ def _dark_receipt(site, order, cur):
   <tr><td style="font-family:{SANS};font-size:18px;color:#ffffff;padding-bottom:28px">Download your files below</td></tr>
   <tr><td>{downloads_cards_html(order)}</td></tr>
   <tr><td style="padding-top:28px"><a href="{e(url, quote=True)}" style="display:block;text-align:center;background:{ACCENT};color:#000000;text-decoration:none;font-family:{SANS};font-size:24px;font-weight:700;padding:20px 0;border-radius:14px">Download All</a></td></tr>
-  <tr><td style="padding-top:32px;font-family:{MONO};font-size:12px;line-height:1.6;color:#71717a;text-align:center">Order #{e(str(order['number']))} · {_money(order['total'], cur)}<br>Links work for 5 downloads each.<br>Questions? Just reply to this email.</td></tr>
+  <tr><td style="padding-top:32px;font-family:{MONO};font-size:12px;line-height:1.6;color:#71717a;text-align:center">Order #{e(str(order['number']))} · {_money(order['total'], cur)}<br>Links work for 5 downloads each.{"<br>" + e(keep) if keep else ""}<br>Questions? Just reply to this email.</td></tr>
   </table>
   </td></tr>
  </table></td></tr></table></body></html>"""
-    text = f"Thank You, {first}!\nDownload your files below\n\n{downloads_text(order)}\n\nAll your orders: {url}"
+    text = f"Thank You, {first}!\nDownload your files below\n\n{downloads_text(order)}\n\nAll your orders: {url}" + (f"\n{keep}" if keep else "")
     return body, text
 
 
+def _keep_note(site, order):
+    """For bundle orders: where the files stay available (the account page renews links and adds new products)."""
+    if not any(d.get("bundle") for d in order.get("downloads") or []):
+        return ""
+    return f"Your bundle stays in your account: sign in at {get(site, 'domain')}/account with this email, anytime."
+
+
 def order_receipt(site, order, template=None):
+    order.setdefault("downloadsUrl", download_all_url(site, order))   # where a bundle's files are listed
     cur = get(site, "currency") or "USD"
     digital = bool(order.get("downloads"))
     # A download-style design only makes sense for orders that have downloads; physical orders use the built-in receipt.

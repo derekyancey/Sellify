@@ -582,6 +582,38 @@
     });
   }
 
+  /* ---------------- bundle files: one list per bundle, with a search box when it's long ---------------- */
+  function bundleFiles(b, where) {
+    var files = b.files || [], ready = files.filter(function (f) { return f.download; }).length;
+    var head = (b.all ? "All access · " : "") + files.length + " file" + (files.length === 1 ? "" : "s") +
+      (ready < files.length ? " · " + ready + " ready" : "");
+    var rows = files.map(function (f) {
+      var act = f.download ? '<a class="bfiles__dl" href="' + attr(f.download) + '" rel="noopener">Download</a>' +
+          (where === "account" ? "<small>" + esc(f.downloadsLeft) + " left</small>" : "")
+        : f.downloadPending ? '<span class="bfiles__soon">Coming soon</span>'
+        : f.downloadsLeft === 0 ? '<span class="bfiles__soon">Limit reached</span>' : "";
+      return '<li data-name="' + attr(((f.title || "") + " " + (f.subtitle || "")).toLowerCase()) + '"><span class="bfiles__name">' + esc(f.title || "File") +
+        (f.subtitle ? " <small>" + esc(f.subtitle) + "</small>" : "") + '</span><span class="bfiles__act">' + act + "</span></li>";
+    }).join("");
+    var search = files.length > 8 ? '<input class="bfiles__search" type="search" placeholder="Find a file" aria-label="Find a file" data-file-search>' : "";
+    var list = '<div class="bfiles bfiles--' + where + '"><div class="bfiles__head">' + esc(head) + "</div>" + search +
+      '<ul class="bfiles__list">' + rows + '</ul><p class="bfiles__none" hidden>No files match.</p></div>';
+    // In the account, a long bundle starts folded so the order list stays readable.
+    return where === "account" && files.length > 8
+      ? '<details class="bfiles__fold"><summary>Show ' + files.length + " files</summary>" + list + "</details>" : list;
+  }
+  function bindFileSearch(root) {
+    root.querySelectorAll("[data-file-search]").forEach(function (box) {
+      box.addEventListener("input", function () {
+        var q = box.value.trim().toLowerCase(), wrap = box.parentNode, shown = 0;
+        wrap.querySelectorAll(".bfiles__list li").forEach(function (li) {
+          var hit = !q || li.getAttribute("data-name").indexOf(q) !== -1; li.hidden = !hit; if (hit) shown++;
+        });
+        wrap.querySelector(".bfiles__none").hidden = shown > 0;
+      });
+    });
+  }
+
   /* ---------------- customer account: sign in with an emailed code, then orders and downloads ---------------- */
   function accountPage(el) {
     if (!el) return;
@@ -602,20 +634,27 @@
       })();
     }
     function showThanks(res) {
-      var o = res.order, links = o.items.filter(function (i) { return i.download; }).map(function (i) { return i.download; });
+      var o = res.order, links = [];
+      o.items.forEach(function (i) {
+        if (i.download) links.push(i.download);
+        if (i.bundle) i.bundle.files.forEach(function (f) { if (f.download) links.push(f.download); });
+      });
       var rows = o.items.map(function (it) {
         var act = it.download ? '<a class="thanks__dl" href="' + attr(it.download) + '" rel="noopener">Download</a>'
           : it.downloadPending ? '<span class="thanks__soon">Coming soon. We’ll email it when it’s ready.</span>'
           : it.downloadsLeft === 0 ? '<span class="thanks__soon">Download limit reached. Reply to your receipt for a new link.</span>' : "";
-        return '<div class="thanks__item"><div class="thanks__name">' + esc(it.title || "Item") + (it.quantity > 1 ? " × " + esc(it.quantity) : "") + "</div>" + act + "</div>";
+        return '<div class="thanks__item"><div class="thanks__name">' + esc(it.title || "Item") + (it.quantity > 1 ? " × " + esc(it.quantity) : "") + "</div>" + act +
+          (it.bundle ? bundleFiles(it.bundle, "thanks") : "") + "</div>";
       }).join("");
-      var digital = o.items.some(function (i) { return i.download || i.downloadPending || i.downloadsLeft === 0; });
+      var digital = o.items.some(function (i) { return i.download || i.downloadPending || i.downloadsLeft === 0 || i.bundle; });
+      var hasBundle = o.items.some(function (i) { return i.bundle; });
       el.innerHTML = '<div class="thanks"><img class="thanks__banner" src="' + attr(new URL("banner.jpg", THEME).href) + '" alt="" onerror="this.remove()">' +
         '<h1 class="thanks__title"><span>Thank You,</span> ' + esc(res.name || "friend") + "!</h1>" +
         "<p class=\"thanks__sub\">" + (digital ? "Download your files below" : "Your order #" + esc(o.number) + " is confirmed") + "</p>" +
         '<div class="thanks__card">' + rows + "</div>" +
-        (links.length > 1 ? '<button type="button" class="thanks__all" data-all>Download All</button>' : "") +
-        '<p class="thanks__note">Order #' + esc(o.number) + " · a receipt with these links is on its way to your email.</p>" +
+        (links.length > 1 && links.length <= 12 ? '<button type="button" class="thanks__all" data-all>Download All</button>' : "") +
+        '<p class="thanks__note">Order #' + esc(o.number) + " · a receipt with " + (hasBundle ? "a link to this page" : "these links") + " is on its way to your email.</p>" +
+        (hasBundle ? '<p class="thanks__note">Your bundle stays in your account: sign in with this email anytime to download again.</p>' : "") +
         '<p class="thanks__note"><button type="button" class="btn btn--link" data-orders>See all your orders</button></p>' +
         '<iframe name="dlframe" hidden></iframe></div>';
       var all = el.querySelector("[data-all]");
@@ -629,6 +668,7 @@
           }, i * 1500);
         });
       });
+      bindFileSearch(el);
       el.querySelector("[data-orders]").addEventListener("click", function () { A.get().then(function (u) { if (u) ordersStep(); else emailStep(); }).catch(function () { emailStep(); }); });
     }
     var errorText = function (e) {
@@ -676,6 +716,7 @@
       var orders = data.orders || [];
       set('<p class="account__who">Signed in as <strong>' + esc(data.email) + '</strong> · <button type="button" class="btn btn--link" data-signout>Sign out</button></p>' +
         "<h2>Orders</h2>" + (orders.length ? orders.map(orderCard).join("") : '<p>No orders for this email yet. <a href="' + attr(href("/collections/all")) + '">Start shopping</a></p>'));
+      bindFileSearch(el);
       el.querySelector("[data-signout]").addEventListener("click", async function () { await A.signOut(); state = { email: "", userId: null }; emailStep(); });
     }
     function orderCard(o) {
@@ -685,7 +726,8 @@
           var right = it.download ? '<a class="btn btn--secondary account__dl" href="' + attr(it.download) + '" rel="noopener">Download</a><small>' + esc(it.downloadsLeft) + " left</small>"
             : it.downloadPending ? "<small>Your download will appear here soon.</small>"
             : it.downloadsLeft === 0 ? "<small>Download limit reached — contact us for a new link.</small>" : "";
-          return "<li><span>" + esc(it.title || "Item") + (it.variantTitle && it.variantTitle !== "Default Title" ? " – " + esc(it.variantTitle) : "") + (it.quantity > 1 ? " × " + esc(it.quantity) : "") + '</span><span class="account__item-right">' + right + "</span></li>";
+          var line = "<li><span>" + esc(it.title || "Item") + (it.variantTitle && it.variantTitle !== "Default Title" ? " – " + esc(it.variantTitle) : "") + (it.quantity > 1 ? " × " + esc(it.quantity) : "") + '</span><span class="account__item-right">' + right + "</span></li>";
+          return it.bundle ? line.replace(/<\/li>$/, bundleFiles(it.bundle, "account") + "</li>").replace("<li>", '<li class="account__bundle">') : line;
         }).join("") + "</ul></div>";
     }
     var qs = new URLSearchParams(location.search), back = qs.get("checkout") && qs.get("checkout") !== "success" ? qs.get("checkout") : null;

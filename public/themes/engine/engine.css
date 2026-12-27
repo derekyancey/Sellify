@@ -420,3 +420,26 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 .thanks__all { display: block; width: calc(100% - 2 * clamp(20px, 5vw, 36px)); margin-top: 28px; border: 0; border-radius: 14px; background: #e9b0ff; color: #000; font: inherit; font-size: 22px; font-weight: 700; padding: 20px 0; cursor: pointer; }
 .thanks__note { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; line-height: 1.6; color: #a1a1aa; text-align: center; margin-top: 20px; }
 .thanks__note .btn--link { color: #e9b0ff; font-family: inherit; }
+
+/* bundle files (thank-you page and account) */
+.bfiles { text-align: left; margin-top: 16px; }
+.bfiles__head { font-family: "Geist Mono", ui-monospace, monospace; font-size: 13px; opacity: .7; margin-bottom: 8px; }
+.bfiles__search { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 14px; margin-bottom: 8px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; opacity: .9; }
+.bfiles__list { list-style: none; margin: 0; padding: 0; }
+.bfiles__list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgb(127 127 127 / .2); }
+.bfiles__list li[hidden] { display: none; }
+.bfiles__name { min-width: 0; overflow-wrap: anywhere; }
+.bfiles__name small { opacity: .6; }
+.bfiles__act { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.bfiles__dl { font-family: "Geist Mono", ui-monospace, monospace; text-decoration: none; }
+.bfiles__dl:hover { text-decoration: underline; }
+.bfiles__soon, .bfiles__none { font-family: "Geist Mono", ui-monospace, monospace; font-size: 13px; opacity: .6; }
+.bfiles--thanks { max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+.bfiles--thanks .bfiles__name { font-size: 17px; font-weight: 600; }
+.bfiles--thanks .bfiles__dl { color: #e9b0ff; font-size: 16px; }
+.bfiles--thanks .bfiles__search { border-color: #3f3f46; }
+.bfiles--account .bfiles__dl { padding: 6px 12px; border: 1px solid currentColor; border-radius: 8px; font-size: 13px; }
+.bfiles--account .bfiles__act small { font-size: 12px; opacity: .6; }
+.account__order li.account__bundle { flex-wrap: wrap; }
+.account__bundle > .bfiles, .account__bundle > .bfiles__fold { flex-basis: 100%; }
+.bfiles__fold summary { cursor: pointer; font-size: 14px; text-decoration: underline; padding: 4px 0; }
