@@ -34,6 +34,9 @@ export default {
     if (url.pathname.startsWith("/appwrite/v1/")) return appwriteProxy(request, url, env);
     if (url.pathname.startsWith("/files/")) return fileProxy(request, url, env, ctx);
 
+    // Browsers and search engines ask for /favicon.ico directly; send them the store's Branding icon.
+    if (url.pathname === "/favicon.ico" || url.pathname === "/apple-touch-icon.png") return brandIcon(url, env, ctx);
+
     // Theme files: the engine, theme JSON, templates, yancey.js and store settings.
     if (url.pathname === "/store.json") return storeJson(env);
     const asset = assetPath(url.pathname, env);
@@ -62,6 +65,14 @@ export default {
     return new Response(html.body, { status: found.ok ? 200 : 404, headers });
   },
 };
+
+/** /favicon.ico and /apple-touch-icon.png: a redirect to the icon set under Content → Branding (404 when there is none). */
+async function brandIcon(url, env, ctx) {
+  const b = await new Store(env, ctx).one("branding", [], ["favicon", "appleTouchIcon"]).catch(() => null);
+  const src = url.pathname === "/favicon.ico" ? b?.favicon : b?.appleTouchIcon || b?.favicon;
+  if (!src) return new Response("Not found", { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
+  return new Response(null, { status: 302, headers: { Location: new URL(toEdgeFiles(src, env), url).toString(), "Cache-Control": "public, max-age=3600" } });
+}
 
 /* ---------------- theme files ---------------- */
 
@@ -334,8 +345,8 @@ function injectMeta(res, meta = {}, url, env, ok, brand = {}) {
   meta = { ...meta, description: meta.description || brand.shareDescription, image: meta.image || brand.ogImage };
   const shareTitle = !meta.title && brand.shareTitle ? brand.shareTitle : null;
   const tags = [
-    brand.favicon && `<link rel="icon" href="${attr(brand.favicon)}">`,
-    brand.appleTouchIcon && `<link rel="apple-touch-icon" href="${attr(brand.appleTouchIcon)}">`,
+    brand.favicon && `<link rel="icon" href="${attr(toEdgeFiles(brand.favicon, env))}">`,
+    brand.appleTouchIcon && `<link rel="apple-touch-icon" href="${attr(toEdgeFiles(brand.appleTouchIcon, env))}">`,
     /^#[0-9a-f]{6}$/i.test(brand.themeColor || "") && `<meta name="theme-color" content="${attr(brand.themeColor)}">`,
     `<link rel="canonical" href="${attr(canonical)}">`,
     `<meta property="og:site_name" content="${attr(store)}">`,
