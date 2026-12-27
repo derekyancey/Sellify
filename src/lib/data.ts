@@ -25,7 +25,7 @@ export function resetDemo() { try { localStorage.removeItem(DEMO_KEY); } catch {
 // Some columns hold JSON in Appwrite (longtext); (de)serialize them here.
 const JSON_COLS: Partial<Record<TableName, string[]>> = {
   orders: ["items", "billingAddress", "shippingAddress", "tags"], checkouts: ["items"], segments: ["rules"], collections: ["rules"],
-  products: ["images", "variants", "tags"], customers: ["address", "tags"], articles: ["tags"],
+  products: ["images", "variants", "tags", "bundleProductIds"], customers: ["address", "tags"], articles: ["tags"],
 };
 const toRow = (t: TableName, data: any) => {
   const out = { ...data };

@@ -50,6 +50,18 @@ db.update_row("y", "downloads", "dl1", {"revokedAt": "2026-12-19T00:00:00+00:00"
 res = main.email_receipt({"site": site, "order": {"$id": "ord1"}})
 ok(res["links"] == 0 and "token=" not in sent[-1]["html"], "a refunded (revoked) item gets no link")
 
+# a bundle: its records (bundleId) become one line that opens the order's downloads page
+db.create_row("y", "products", "bund", {"siteId": "site1", "title": "Complete Access Bundle", "bundleAll": True, "variants": "[]"})
+db.create_row("y", "products", "nofile", {"siteId": "site1", "title": "Soon Pack", "variants": "[]"})
+db.create_row("y", "orders", "ord2", {"siteId": "site1", "number": 1760, "customerName": "Asa Murdock", "customerEmail": "asa@example.com",
+              "items": json.dumps([{"productId": "bund", "title": "Complete Access Bundle", "quantity": 1, "price": 99.0}]), "total": 99.0, "financialStatus": "paid"})
+for i, pid in enumerate(["lut", "pack", "nofile"]):
+    db.create_row("y", "downloads", f"b{i}", {"orderId": "ord2", "productId": pid, "bundleId": "bund", "downloadCount": 0, "maxDownloads": 5, "expiresAt": past})
+res = main.email_receipt({"site": site, "order": {"$id": "ord2"}})
+html = sent[-1]["html"]
+ok(res["links"] == 2 and "Complete Access Bundle" in html and "All access · 2 files" in html, "resent bundle receipt: one line, 2 files ready")
+ok("token=" not in html and "https://moonbear.shop/account?checkout=ord2" in html, "it links to the order's downloads page, not 3 separate links")
+
 def refused(body, why):
     try: main.email_receipt(body)
     except HttpError: return ok(True, why)

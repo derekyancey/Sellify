@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { FileArchive, ImageOff, Plus, Trash2, Upload, Zap } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check, FileArchive, ImageOff, Infinity as InfinityIcon, Layers, Package, Plus, Search, Trash2, Upload, X, Zap } from "lucide-react";
 import { useSort } from "../lib/useSort";
 import { Link } from "react-router-dom";
 import { storeSlug, useSite, useStorePath } from "../context/Site";
@@ -8,7 +8,7 @@ import { uploadDeliverable, uploadFile } from "../lib/files";
 import { useAsync } from "../lib/useAsync";
 import { loadTheme } from "../lib/themes";
 import { money } from "../lib/format";
-import { fullTitle, missingDeliverable, type Collection, type Product, type ProductImage, type Site, type Variant } from "../lib/types";
+import { fullTitle, isBundle, missingDeliverable, type Collection, type Product, type ProductImage, type Site, type Variant } from "../lib/types";
 import { isSmart, matchesRules, syncCollections } from "../lib/collections";
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, Textarea } from "../components/ui";
 import { downloadCsv } from "./Orders";
@@ -78,7 +78,9 @@ export default function Products() {
                   <Td className="w-12">{p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" className="size-9 rounded-md object-cover" /> : <div className="grid size-9 place-items-center rounded-md bg-zinc-100 text-zinc-400"><ImageOff className="size-4" /></div>}</Td>
                   <Td><div className="font-medium">{p.title}</div>{p.subtitle && <div className="text-xs text-zinc-500">{p.subtitle}</div>}{vs.length > 1 && <div className="text-xs text-zinc-500">{vs.length} variants</div>}</Td>
                   <Td><Badge tone={statusTone(p.status)}>{p.status}</Badge></Td>
-                  <Td>{missingDeliverable(p) ? <Badge tone="yellow">No download file</Badge>
+                  <Td>{p.bundleAll ? <span className="inline-flex items-center gap-1 text-zinc-600"><InfinityIcon className="size-4 shrink-0" />All access</span>
+                    : isBundle(p) ? <span className="inline-flex items-center gap-1 text-zinc-600"><Layers className="size-4 shrink-0" />Bundle · {p.bundleProductIds!.length} products</span>
+                    : missingDeliverable(p) ? <Badge tone="yellow">No download file</Badge>
                     : <span className="inline-flex max-w-48 items-center gap-1 truncate text-zinc-600" title={p.deliverableName ?? ""}><FileArchive className="size-4 shrink-0" />{p.deliverableName || (vs.length > 1 ? "Per variant" : "File attached")}</span>}</Td>
                   <Td>{p.tracksInventory === false ? <span className="text-zinc-500">Not tracked</span>
                     : <span className={p.inventory < 10 ? "font-medium text-red-600" : ""}>{p.inventory} in stock</span>}</Td>
@@ -105,6 +107,7 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
   const [err, setErr] = useState<string | null>(null);
   const [handleTouched, setHandleTouched] = useState(!!initial.handle);
   const [keepOldUrl, setKeepOldUrl] = useState(true);
+  const [bundleMode, setBundleMode] = useState<BundleMode>(initial.bundleAll ? "all" : initial.bundleProductIds?.length ? "list" : "none");
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setP(x => ({ ...x, [k]: v }));
   const otherHandles = products.filter(x => x.$id !== p.$id).map(x => x.handle).filter(Boolean) as string[];
   const handle = slug(p.handle || "") || uniqueHandle(p.title, otherHandles);
@@ -136,6 +139,7 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
     if (!p.title.trim()) { setErr("Title is required"); return; }
     if (!vs.length || vs.some(v => !(v.price >= 0) || !v.title.trim())) { setErr("Every variant needs a name and a price."); return; }
     if (otherHandles.includes(handle)) { setErr(`Another product already uses the URL /products/${handle}.`); return; }
+    if (bundleMode === "list" && !(p.bundleProductIds ?? []).length) { setErr("Choose the products in this bundle, or set Bundle to “Not a bundle”."); return; }
     setBusy(true);
     const cheapest = vs.reduce((a, b) => (b.price < a.price ? b : a));
     const tracked = p.tracksInventory !== false;
@@ -147,6 +151,8 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
       inventory: tracked ? vs.reduce((t, v) => t + Math.max(0, v.inventory || 0), 0) : 0,
       // file ID in the private deliverables bucket only; null clears it
       deliverableFileId: p.deliverableFileId || null, deliverableName: p.deliverableFileId ? (p.deliverableName || null) : null,
+      // bundles: what buying this product delivers besides its own file
+      bundleAll: bundleMode === "all", bundleProductIds: bundleMode === "list" ? (p.bundleProductIds ?? []) : [],
     };
     try {
       const id = p.$id ? (await update("products", p.$id, data), p.$id) : (await create("products", { ...data, siteId: s.$id })).$id;
@@ -214,9 +220,12 @@ function ProductForm({ initial, collections, products, onClose, onSaved }: { ini
         <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={p.tracksInventory !== false} onChange={e => set("tracksInventory", e.target.checked)} />Track stock (turn off for digital products)</label>
       </div>
 
+      <BundleSection self={p.$id} mode={bundleMode} ids={p.bundleProductIds ?? []} products={products}
+        onMode={setBundleMode} onIds={ids => set("bundleProductIds", ids)} />
+
       <div>
-        <div className="mb-1 text-sm font-medium">Download file</div>
-        <p className="mb-2 text-xs text-zinc-500">Stored in private storage. Buyers get a signed link that expires, never a public URL.</p>
+        <div className="mb-1 text-sm font-medium">Download file{bundleMode !== "none" && <span className="font-normal text-zinc-500"> (optional for a bundle)</span>}</div>
+        <p className="mb-2 text-xs text-zinc-500">{bundleMode !== "none" ? "Buyers get the bundle's products either way. A file here is delivered too, e.g. a bonus or one zip of everything. " : ""}Stored in private storage. Buyers get a signed link that expires, never a public URL.</p>
         <DeliverableRow label={vs.length > 1 ? "All variants" : "File"} name={p.deliverableFileId ? p.deliverableName || "File attached" : null}
           busy={uploading === "product"} onPick={f => attach("product", f)} onClear={() => setP(x => ({ ...x, deliverableFileId: undefined, deliverableName: undefined }))} />
         {vs.length > 1 && <div className="mt-2 space-y-1">
@@ -289,6 +298,100 @@ function DeliverableRow({ label, name, fallback, busy, onPick, onClear }: {
           onChange={e => { onPick(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
       {name && <button className="text-xs text-zinc-400 hover:text-red-600" onClick={onClear}>Remove</button>}
+    </div>
+  );
+}
+
+type BundleMode = "none" | "list" | "all";
+const hasFile = (x: Product) => !!x.deliverableFileId || !!x.variants?.some(v => v.deliverableFileId);
+
+/** Bundle: pick any number of products (search, add, remove), or "All access" to every product, now and later. */
+function BundleSection({ self, mode, ids, products, onMode, onIds }: {
+  self?: string; mode: BundleMode; ids: string[]; products: Product[]; onMode(m: BundleMode): void; onIds(ids: string[]): void;
+}) {
+  const [q, setQ] = useState("");
+  const byId = new Map(products.map(x => [x.$id, x]));
+  const chosen = ids.map(id => byId.get(id)).filter(Boolean) as Product[];
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (x: Product) => words.every(w => `${x.title} ${x.subtitle ?? ""} ${x.productType ?? ""} ${(x.tags ?? []).join(" ")}`.toLowerCase().includes(w));
+  const byTitle = (a: Product, b: Product) => a.title.localeCompare(b.title);
+  const candidates = products.filter(x => x.$id !== self && !ids.includes(x.$id) && x.status !== "archived" && matches(x)).sort(byTitle);
+  const allAccess = products.filter(x => x.$id !== self && (x.status === "active" || x.status === "unlisted") && !isBundle(x) && hasFile(x)).sort(byTitle);
+  const ready = chosen.filter(x => isBundle(x) || hasFile(x)).length;
+  const options: { m: BundleMode; icon: ReactNode; title: string; text: string }[] = [
+    { m: "none", icon: <Package className="size-4" />, title: "Not a bundle", text: "Delivers its own download file." },
+    { m: "list", icon: <Layers className="size-4" />, title: "Choose products", text: "Buyers get a download for every product you pick." },
+    { m: "all", icon: <InfinityIcon className="size-4" />, title: "All access", text: "Every product in the store, including ones you add later. Forever." },
+  ];
+  const thumb = (x: Product) => x.imageUrl ? <img src={x.imageUrl} alt="" loading="lazy" className="size-8 shrink-0 rounded object-cover" />
+    : <div className="grid size-8 shrink-0 place-items-center rounded bg-zinc-100 text-zinc-400"><ImageOff className="size-3.5" /></div>;
+  const name = (x: Product) => <span className="min-w-0 flex-1 truncate">{x.title}{x.subtitle && <span className="text-zinc-500"> · {x.subtitle}</span>}</span>;
+  const fileNote = (x: Product) => isBundle(x) ? <Badge>Bundle</Badge> : !hasFile(x) ? <Badge tone="yellow">No file yet</Badge>
+    : x.status !== "active" && x.status !== "unlisted" ? <Badge>{x.status}</Badge> : null;
+
+  return (
+    <div>
+      <div className="mb-1 text-sm font-medium">Bundle</div>
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Bundle">
+        {options.map(o => (
+          <button key={o.m} type="button" role="radio" aria-checked={mode === o.m} onClick={() => onMode(o.m)}
+            className={"rounded-lg border p-3 text-left text-sm transition " + (mode === o.m ? "border-zinc-900 ring-1 ring-zinc-900" : "border-zinc-200 hover:border-zinc-400")}>
+            <div className="flex items-center gap-1.5 font-medium">{o.icon}{o.title}{mode === o.m && <Check className="ml-auto size-4" />}</div>
+            <div className="mt-0.5 text-xs text-zinc-500">{o.text}</div>
+          </button>
+        ))}
+      </div>
+
+      {mode === "list" && (
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-lg border border-zinc-200">
+            <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 text-sm">
+              <span className="font-medium">In this bundle ({chosen.length})</span>
+              {chosen.length > 0 && <button type="button" className="text-xs text-zinc-500 underline hover:text-red-600" onClick={() => onIds([])}>Remove all</button>}
+            </div>
+            {chosen.length ? (
+              <ul className="max-h-80 divide-y divide-zinc-100 overflow-y-auto">
+                {chosen.map(x => (
+                  <li key={x.$id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
+                    {thumb(x)}{name(x)}{fileNote(x)}
+                    <button type="button" onClick={() => onIds(ids.filter(id => id !== x.$id))} className="p-1 text-zinc-400 hover:text-red-600" aria-label={`Remove ${x.title}`}><X className="size-4" /></button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-3 py-6 text-center text-xs text-zinc-500">Nothing yet. Add products from the list.</p>}
+            {chosen.length > 0 && <p className="border-t border-zinc-200 px-3 py-2 text-xs text-zinc-500">
+              {ready === chosen.length ? `All ${chosen.length} have a download file.` : `${ready} of ${chosen.length} have a download file; the rest show as “coming soon” until you upload one.`}</p>}
+          </div>
+          <div className="rounded-lg border border-zinc-200">
+            <div className="flex items-center gap-2 border-b border-zinc-200 px-3 py-2">
+              <Search className="size-4 shrink-0 text-zinc-400" />
+              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search products, types, tags" className="min-w-0 flex-1 bg-transparent text-sm outline-none" aria-label="Search products to add" />
+              {candidates.length > 0 && <button type="button" className="shrink-0 text-xs underline" onClick={() => onIds([...ids, ...candidates.map(x => x.$id)])}>
+                Add {q ? "these" : "all"} {candidates.length}</button>}
+            </div>
+            {candidates.length ? (
+              <ul className="max-h-80 divide-y divide-zinc-100 overflow-y-auto">
+                {candidates.map(x => (
+                  <li key={x.$id}>
+                    <button type="button" onClick={() => onIds([...ids, x.$id])} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-zinc-50">
+                      {thumb(x)}{name(x)}{fileNote(x)}<Plus className="size-4 shrink-0 text-zinc-500" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-3 py-6 text-center text-xs text-zinc-500">{q ? "No products match." : "Every product is already in this bundle."}</p>}
+          </div>
+        </div>
+      )}
+
+      {mode === "all" && (
+        <div className="mt-3 rounded-lg bg-zinc-50 px-3 py-2.5 text-sm">
+          <p>Buyers get a download for every active or unlisted product that has a download file: <strong>{allAccess.length} products</strong> today.
+            Products you add or give a file later show up in their account automatically, for as long as they own it. Other bundles aren’t repeated.</p>
+          <details className="mt-1.5 text-xs text-zinc-600"><summary className="cursor-pointer">See the {allAccess.length} products included today</summary>
+            <p className="mt-1.5 leading-relaxed">{allAccess.map(x => x.title).join(" · ")}</p></details>
+        </div>
+      )}
     </div>
   );
 }

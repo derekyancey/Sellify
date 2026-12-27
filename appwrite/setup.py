@@ -81,7 +81,10 @@ SCHEMA = {
                     S("externalId", 64), S("source", 32), S("templateSuffix", 64),
                     # digital delivery: a file ID in the private R2 deliverables bucket (object <siteId>/<id>), never a URL.
                     # A variant with its own file carries deliverableFileId inside the variants JSON instead.
-                    S("deliverableFileId", 36), S("deliverableName", 255)],
+                    S("deliverableFileId", 36), S("deliverableName", 255),
+                    # bundles: buying one delivers each included product's file. bundleProductIds is a JSON list of
+                    # product IDs; bundleAll ("All access") includes every product with a file, now and added later.
+                    LT("bundleProductIds"), B("bundleAll", default=False)],
         "indexes": [("by_site", TablesDBIndexType.KEY, ["siteId"]), ("by_handle", TablesDBIndexType.KEY, ["siteId", "handle"])],
     },
     "customers": {
@@ -120,7 +123,8 @@ SCHEMA = {
         "public_read": False,
         "columns": [S("siteId", 36, True), S("orderId", 36, True), S("productId", 36, True), S("variantId", 64), S("customerEmail", 255),
                     I("downloadCount", min=0, default=0), I("maxDownloads", min=0, default=5), D("expiresAt"), D("createdAt"),
-                    D("lastDownloadAt"), D("revokedAt")],
+                    D("lastDownloadAt"), D("revokedAt"),
+                    S("bundleId", 36)],  # set on the records a bundle line delivers: the bundle's product ID
         "indexes": [("by_order", TablesDBIndexType.KEY, ["orderId"]), ("by_site", TablesDBIndexType.KEY, ["siteId"]),
                     ("by_product", TablesDBIndexType.KEY, ["siteId", "productId"])],
     },

@@ -36,6 +36,25 @@ def _variants(p):
     return v if isinstance(v, list) else []
 
 
+def bundle_ids(p):
+    """The product IDs a bundle includes (products.bundleProductIds holds a JSON list)."""
+    v = a(p, "bundleProductIds")
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            v = []
+    return [str(x) for x in v if x] if isinstance(v, list) else []
+
+
+def is_bundle(p):
+    """A bundle delivers other products: a chosen list, or every product in the store (bundleAll, "All access")."""
+    return a(p, "bundleAll") is True or bool(bundle_ids(p))
+
+
+BUYABLE = ("active", "unlisted")
+
+
 class Store:
     def __init__(self, api_key):
         client = (Client().set_endpoint(os.environ["APPWRITE_FUNCTION_API_ENDPOINT"])
@@ -68,6 +87,18 @@ class Store:
     def products(self, site_id, ids):
         rows = self.db.list_rows(DB, "products", queries=[Query.equal("siteId", site_id), Query.equal("$id", list(ids)), Query.limit(100)])
         return {a(r, "$id"): r for r in rows.rows}
+
+    def site_products(self, site_id):
+        """Every product of a store, {id: row} (paged: a catalog can be larger than one page)."""
+        out, last = {}, None
+        while True:
+            q = [Query.equal("siteId", site_id), Query.limit(100)] + ([Query.cursor_after(last)] if last else [])
+            rows = self.db.list_rows(DB, "products", queries=q).rows
+            for r in rows:
+                out[a(r, "$id")] = r
+            if len(rows) < 100:
+                return out
+            last = a(rows[-1], "$id")
 
     def checkout(self, checkout_id):
         try:
@@ -239,6 +270,11 @@ class Store:
         return "dl" + hashlib.sha256(f"{order_id}:{index}".encode()).hexdigest()[:30]
 
     @staticmethod
+    def part_download_id(order_id, index, product_id):
+        """Deterministic row ID per (order, bundle line, included product)."""
+        return "dl" + hashlib.sha256(f"{order_id}:{index}:{product_id}".encode()).hexdigest()[:30]
+
+    @staticmethod
     def deliverable(product, variant_id=None):
         """(fileId, name) the line item delivers: the variant's own file, else the product's; (None, None) if none yet."""
         v = next((x for x in _variants(product) if x.get("id") == variant_id), None) if variant_id else None
@@ -246,34 +282,119 @@ class Store:
             return v["deliverableFileId"], v.get("deliverableName")
         return a(product, "deliverableFileId"), a(product, "deliverableName")
 
+    @classmethod
+    def part_file(cls, product):
+        """(fileId, variantId) a bundle delivers for one included product: the product's file, else its first
+        variant's own file (stored on the record so the download check finds it); (None, None) if none yet."""
+        if a(product, "deliverableFileId"):
+            return a(product, "deliverableFileId"), None
+        v = next((x for x in _variants(product) if x.get("deliverableFileId")), None)
+        return (v["deliverableFileId"], v.get("id")) if v else (None, None)
+
+    def bundle_parts(self, bundle, catalog, _depth=0):
+        """The products a bundle delivers, in order, without repeats.
+        All access: every buyable product with a download file, other bundles excluded, read when asked, so
+        products added later are included for everyone who bought it. A chosen list: those products as chosen
+        (a file can come later), and a bundle inside a bundle counts as its products."""
+        own = a(bundle, "$id")
+        if a(bundle, "bundleAll") is True:
+            parts = [p for pid, p in catalog.items() if pid != own and a(p, "status") in BUYABLE and not is_bundle(p) and self.part_file(p)[0]]
+            return sorted(parts, key=lambda p: (str(a(p, "title") or "").lower(), a(p, "$id")))
+        out, seen = [], {own}
+        for pid in bundle_ids(bundle):
+            p = catalog.get(pid)
+            if p is None or pid in seen:
+                continue
+            seen.add(pid)
+            if is_bundle(p):
+                if _depth < 3:
+                    for q in self.bundle_parts(p, catalog, _depth + 1):
+                        if a(q, "$id") not in seen:
+                            seen.add(a(q, "$id"))
+                            out.append(q)
+            else:
+                out.append(p)
+        return out
+
+    def _order_download_rows(self, order_id):
+        """{row id: row} for every download record of an order (paged: an all-access order has one per product)."""
+        out, last = {}, None
+        while True:
+            q = [Query.equal("orderId", order_id), Query.limit(100)] + ([Query.cursor_after(last)] if last else [])
+            rows = self.db.list_rows(DB, "downloads", queries=q).rows
+            for r in rows:
+                out[a(r, "$id")] = r
+            if len(rows) < 100:
+                return out
+            last = a(rows[-1], "$id")
+
+    def _ensure_download_row(self, rid, row, existing):
+        if rid in existing:
+            return existing[rid]
+        try:
+            rec = self.db.create_row(DB, "downloads", rid, row)
+        except AppwriteException as e:
+            if e.code != 409:
+                raise
+            rec = self.db.get_row(DB, "downloads", rid)
+        existing[rid] = rec
+        return rec
+
     def create_downloads(self, order_id, site_id, email, items, now=None):
-        """One downloads row per digital line item of a paid order (7 days, 5 downloads). Idempotent.
-        Digital = the product has a download file, or doesn't track stock. Physical products get no link.
-        Returns [{download, title, hasFile, token}] for receipts and the thank-you page."""
+        """Download records for a paid order (7 days, 5 downloads each). Idempotent.
+        A line item gets one record when its product is digital: it has a download file, or doesn't track stock
+        (and isn't a bundle). A bundle line also gets one record per product it includes (bundle_parts).
+        Physical products get none. Returns, per line item that delivers something, in order:
+          {index, download, title, hasFile, token}                     the item's own file
+          {index, bundle: True, all, title, productId, hasFile, parts}  a bundle; parts are like the item above."""
         ids = {it.get("productId") for it in items if it.get("productId")}
         products = self.products(site_id, ids) if ids else {}
+        now_dt = now or dt.datetime.now(dt.timezone.utc)
+        existing = self._order_download_rows(order_id)
+        catalog = None
         out = []
+
+        def record(rid, product_id, variant_id, file_id, title, extra=None):
+            row = {"siteId": site_id, "orderId": order_id, "productId": product_id, "variantId": variant_id,
+                   "customerEmail": email or None, "downloadCount": 0, "maxDownloads": dl.MAX_DOWNLOADS,
+                   "expiresAt": dl.new_expiry(now).isoformat(), "createdAt": now_dt.isoformat(), **(extra or {})}
+            rec = self._ensure_download_row(rid, row, existing)
+            return {"download": rec, "title": title, "hasFile": bool(file_id),
+                    "token": dl.make_token(rid, order_id, product_id, a(rec, "expiresAt")) if dl.configured() else None}
+
         for i, it in enumerate(items):
             p = products.get(it.get("productId"))
             if not p:
                 continue
+            bundle = is_bundle(p)
             file_id, _ = self.deliverable(p, it.get("variantId"))
-            if not file_id and a(p, "tracksInventory") is not False:
-                continue
-            rid = self.download_id(order_id, i)
-            expires = dl.new_expiry(now)
-            row = {"siteId": site_id, "orderId": order_id, "productId": it["productId"], "variantId": it.get("variantId"),
-                   "customerEmail": email or None, "downloadCount": 0, "maxDownloads": dl.MAX_DOWNLOADS,
-                   "expiresAt": expires.isoformat(), "createdAt": (now or dt.datetime.now(dt.timezone.utc)).isoformat()}
-            try:
-                rec = self.db.create_row(DB, "downloads", rid, row)
-            except AppwriteException as e:
-                if e.code != 409:
-                    raise
-                rec = self.db.get_row(DB, "downloads", rid)
-            out.append({"download": rec, "title": it.get("title") or a(p, "title"), "hasFile": bool(file_id),
-                        "token": dl.make_token(rid, order_id, it["productId"], a(rec, "expiresAt")) if dl.configured() else None})
+            if file_id or (not bundle and a(p, "tracksInventory") is False):
+                out.append({"index": i, **record(self.download_id(order_id, i), it["productId"], it.get("variantId"), file_id,
+                                                 it.get("title") or a(p, "title"))})
+            if bundle:
+                if catalog is None:
+                    catalog = self.site_products(site_id)
+                parts = []
+                for c in self.bundle_parts(p, catalog):
+                    cid = a(c, "$id")
+                    cfile, cvid = self.part_file(c)
+                    parts.append({"productId": cid, "subtitle": a(c, "subtitle") or None,
+                                  **record(self.part_download_id(order_id, i, cid), cid, cvid, cfile, a(c, "title"), {"bundleId": it["productId"]})})
+                out.append({"index": i, "bundle": True, "all": a(p, "bundleAll") is True, "title": it.get("title") or a(p, "title"),
+                            "productId": it["productId"], "hasFile": any(x["hasFile"] for x in parts), "parts": parts})
         return out
+
+    def renew_links(self, order_id, now=None):
+        """Give every link of an order that has expired (or expires within the hour) another LINK_DAYS days, in one
+        bulk write. Download counts are kept, so each item's limit still applies."""
+        now = now or dt.datetime.now(dt.timezone.utc)
+        cutoff = (now + dt.timedelta(hours=1)).replace(microsecond=0).isoformat()
+        fresh = dl.new_expiry(now).isoformat()
+        for _ in range(50):  # each pass renews up to a page; renewed rows no longer match
+            rows = self.db.update_rows(DB, "downloads", {"expiresAt": fresh},
+                                       [Query.equal("orderId", order_id), Query.less_than("expiresAt", cutoff), Query.limit(100)]).rows
+            if len(rows) < 100:
+                return
 
     def ensure_downloads(self, order_id):
         try:
@@ -383,39 +504,48 @@ class Store:
         return self._order_view(o, site_id), a(o, "customerName") or ""
 
     def account_links(self, order_id, site_id, email, items, now=None):
-        """{line index: {download, downloadsLeft} | {downloadPending}} for a paid order's digital items. Creates the
-        download records if the order never had any (imported orders), and renews an expired link for another
-        LINK_DAYS days. The download count is kept, so the per-item limit still applies."""
+        """{line index: view} for a paid order's digital items, where a view is {download, downloadsLeft} |
+        {downloadPending} | {downloadsLeft: 0}, and a bundle line also has {bundle: {all, files: [view + title]}}.
+        Creates the records the order lacks (imported orders; products added to an all-access bundle since) and
+        renews expired links for another LINK_DAYS days. The download count is kept, so the per-item limit applies."""
         try:
+            self.renew_links(order_id, now)
             created = self.create_downloads(order_id, site_id, email, items, now=now)
         except Exception:  # noqa: BLE001 - order history still shows without links
             return {}
         out = {}
-        for i, it in enumerate(items):
-            rid = self.download_id(order_id, i)
-            entry = next((c for c in created if a(c["download"], "$id") == rid), None)
-            if not entry:
-                continue
-            rec = entry["download"]
-            if a(rec, "revokedAt"):
-                continue
-            if not entry["hasFile"]:
-                out[i] = {"downloadPending": True}
-                continue
-            left = (a(rec, "maxDownloads") or dl.MAX_DOWNLOADS) - (a(rec, "downloadCount") or 0)
-            if left <= 0 or not dl.configured():
-                out[i] = {"downloadsLeft": max(0, left)}
-                continue
-            expires = a(rec, "expiresAt")
-            if not expires or dl.epoch(expires) <= dl.epoch(now or dt.datetime.now(dt.timezone.utc)) + 3600:
-                expires = dl.new_expiry(now).isoformat()
-                self.db.update_row(DB, "downloads", rid, {"expiresAt": expires})
-            out[i] = {"download": dl.link(dl.make_token(rid, order_id, it.get("productId"), expires)), "downloadsLeft": left}
+        for entry in created:
+            i = entry["index"]
+            if entry.get("bundle"):
+                files = []
+                for part in entry["parts"]:
+                    v = self._link_view(order_id, part)
+                    if v is not None:
+                        files.append({"title": part["title"], "subtitle": part.get("subtitle"), **v})
+                out.setdefault(i, {})["bundle"] = {"all": entry["all"], "files": files}
+            else:
+                v = self._link_view(order_id, entry)
+                if v is not None:
+                    out.setdefault(i, {}).update(v)
         return out
+
+    @staticmethod
+    def _link_view(order_id, entry):
+        """What a customer sees for one record: a link, pending, or used up; None when revoked."""
+        rec = entry["download"]
+        if a(rec, "revokedAt"):
+            return None
+        if not entry["hasFile"]:
+            return {"downloadPending": True}
+        left = (a(rec, "maxDownloads") or dl.MAX_DOWNLOADS) - (a(rec, "downloadCount") or 0)
+        if left <= 0 or not dl.configured():
+            return {"downloadsLeft": max(0, left)}
+        token = dl.make_token(a(rec, "$id"), order_id, a(rec, "productId"), a(rec, "expiresAt"))
+        return {"download": dl.link(token), "downloadsLeft": left}
 
     def revoke_downloads(self, order_id):
         now = dt.datetime.now(dt.timezone.utc).isoformat()
-        rows = self.db.list_rows(DB, "downloads", queries=[Query.equal("orderId", order_id), Query.limit(100)]).rows
+        rows = list(self._order_download_rows(order_id).values())
         for r in rows:
             if not a(r, "revokedAt"):
                 self.db.update_row(DB, "downloads", a(r, "$id"), {"revokedAt": now})

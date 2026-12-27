@@ -551,15 +551,26 @@ def _field(obj, key):
 def _receipt_downloads(db, order_id, items):
     """The order's download links for a resent receipt: one per download record, with a fresh 7-day expiry when the
     old one has run out (the download count is kept, so the per-item limit still applies). Revoked records (refunds)
-    and used-up ones get no link. Returns (downloads for emails.order_receipt, titles that are used up)."""
+    and used-up ones get no link. A bundle's records (bundleId set) become one entry that points to the order's
+    downloads page, so a big bundle is one line. Returns (downloads for emails.order_receipt, titles that are used up)."""
     import datetime as dt
     import downloads as dl
     from appwrite.query import Query
-    rows = db.list_rows("yancey", "downloads", queries=[Query.equal("orderId", order_id), Query.limit(100)]).rows
+    rows, last = [], None
+    while True:   # paged: an all-access order has a record per product
+        page = db.list_rows("yancey", "downloads", queries=[Query.equal("orderId", order_id), Query.limit(100)]
+                            + ([Query.cursor_after(last)] if last else [])).rows
+        rows += page
+        if len(page) < 100:
+            break
+        last = _field(page[-1], "$id")
     now = dt.datetime.now(dt.timezone.utc)
-    products, out, used_up = {}, [], []
+    products, out, used_up, bundles = {}, [], [], {}
     for rec in rows:
         if _field(rec, "revokedAt"):
+            continue
+        if _field(rec, "bundleId"):
+            bundles.setdefault(_field(rec, "bundleId"), []).append(rec)
             continue
         rid, pid, vid = _field(rec, "$id"), _field(rec, "productId"), _field(rec, "variantId")
         item = next((i for i in items if i.get("productId") == pid and (not vid or i.get("variantId") == vid)), {})
@@ -583,6 +594,21 @@ def _receipt_downloads(db, order_id, items):
             db.update_row("yancey", "downloads", rid, {"expiresAt": expires})
         out.append({"download": {"expiresAt": expires}, "title": title, "hasFile": has_file,
                     "token": dl.make_token(rid, order_id, pid, expires) if has_file else None})
+    for bid, recs in bundles.items():
+        ids = list({_field(r, "productId") for r in recs} | {bid})
+        found = {}
+        for i in range(0, len(ids), 100):
+            for p in db.list_rows("yancey", "products", queries=[Query.equal("$id", ids[i:i + 100]), Query.limit(100)]).rows:
+                found[_field(p, "$id")] = p
+        def has_file(p):
+            vs = _field(p, "variants") if p is not None else None
+            vs = json.loads(vs) if isinstance(vs, str) else (vs or [])
+            return bool(p is not None and (_field(p, "deliverableFileId") or any(v.get("deliverableFileId") for v in vs)))
+        bundle = found.get(bid)
+        item = next((i for i in items if i.get("productId") == bid), {})
+        out.append({"bundle": True, "all": bool(bundle is not None and _field(bundle, "bundleAll")),
+                    "title": item.get("title") or (_field(bundle, "title") if bundle is not None else None) or "Your bundle",
+                    "parts": [{"hasFile": has_file(found.get(_field(r, "productId")))} for r in recs]})
     return out, used_up
 
 
@@ -625,7 +651,7 @@ def email_receipt(b):
     subject, body_html, text = emails.order_receipt(site, order, _email_template(site.get("$id"), "receipt"))
     # A double click inside the same minute sends one email; clicking again later sends another.
     res = emails.send(site, email, subject, body_html, text, idempotency_key=f"receipt-resend-{order_id}-{int(time.time() // 60)}")
-    return {"ok": True, "id": res.get("id"), "to": email, "links": sum(1 for d in order["downloads"] if d["token"]), "usedUp": used_up}
+    return {"ok": True, "id": res.get("id"), "to": email, "links": sum(sum(1 for x in d["parts"] if x["hasFile"]) if d.get("bundle") else (1 if d.get("token") else 0) for d in order["downloads"]), "usedUp": used_up}
 
 
 def email_recovery(b):

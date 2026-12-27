@@ -27,15 +27,34 @@ class FakeDB:
         r = self._tab(table)[rid]; r[col] = r.get(col, 0) - value
         if min is not None: r[col] = builtins.max(min, r[col])
         return copy.deepcopy(r)
-    def list_rows(self, db, table, queries=None, total=None):
-        rows = list(self._tab(table).values()); limit = 25
+    def _query(self, table, queries):
+        rows = list(self._tab(table).values()); limit = 25; after = None
         for q in queries or []:
             q = json.loads(q); m = q["method"]
             if m == "equal": rows = [r for r in rows if r.get(q["attribute"]) in q["values"]]
             elif m == "limit": limit = q["values"][0]
+            elif m == "cursorAfter": after = q["values"][0]
             elif m == "orderDesc": rows.sort(key=lambda r: r.get(q["attribute"]) or 0, reverse=True)
             elif m == "greaterThan": rows = [r for r in rows if (r.get(q["attribute"]) or "") > q["values"][0]]
+            elif m == "lessThan": rows = [r for r in rows if r.get(q["attribute"]) is not None and _cmp(r[q["attribute"]]) < _cmp(q["values"][0])]
+        if after is not None:
+            ids = [r["$id"] for r in rows]
+            rows = rows[ids.index(after) + 1:] if after in ids else []
+        return rows, limit
+    def list_rows(self, db, table, queries=None, total=None):
+        rows, limit = self._query(table, queries)
+        self.calls = getattr(self, "calls", 0) + 1
         return SimpleNamespace(rows=copy.deepcopy(rows[:limit]), total=len(rows))
+    def update_rows(self, db, table, data=None, queries=None):
+        rows, limit = self._query(table, queries)
+        for r in rows[:limit]: r.update(copy.deepcopy(data or {}))
+        return SimpleNamespace(rows=copy.deepcopy(rows[:limit]), total=len(rows))
+
+def _cmp(v):
+    """Datetimes compare as moments (Appwrite stores them in one format; tests write several)."""
+    if isinstance(v, str) and len(v) >= 19 and v[4] == "-" and v[10] == "T":
+        return dt.datetime.fromisoformat(v.replace("Z", "+00:00"))
+    return v
 
 class Res:
     def json(self, data, status=200, headers=None): return ("json", status, data, headers or {})

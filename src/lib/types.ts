@@ -51,7 +51,14 @@ export interface Product extends Base {
   templateSuffix?: string;      // which theme product template renders this product ("" = the default), like Shopify's template suffix
   /** Digital delivery: File ID in the private R2 deliverables bucket (never a URL) and its file name. */
   deliverableFileId?: string; deliverableName?: string;
+  /** Bundle: buying it delivers each of these products' download files. */
+  bundleProductIds?: string[];
+  /** "All access" bundle: delivers every product with a download file, including ones added after the purchase. */
+  bundleAll?: boolean;
 }
+
+/** A bundle delivers other products (a chosen list, or all access). */
+export const isBundle = (p: Pick<Product, "bundleAll" | "bundleProductIds">) => !!p.bundleAll || !!p.bundleProductIds?.length;
 
 /** The download file a variant delivers: its own file, else the product's. */
 export const deliverableFor = (p: Product, v?: Variant | null): { fileId: string; name?: string | null } | null =>
@@ -60,7 +67,7 @@ export const deliverableFor = (p: Product, v?: Variant | null): { fileId: string
 
 /** True when some variant of the product has nothing to deliver. */
 export const missingDeliverable = (p: Product) =>
-  !p.deliverableFileId && !(p.variants?.length && p.variants.every(v => v.deliverableFileId));
+  !isBundle(p) && !p.deliverableFileId && !(p.variants?.length && p.variants.every(v => v.deliverableFileId));
 
 /** One purchased digital line item (written by the checkout function). */
 export interface Download extends Base {
@@ -75,6 +82,8 @@ export interface Download extends Base {
   createdAt?: string;
   lastDownloadAt?: string;
   revokedAt?: string;
+  /** Set when the record was delivered by a bundle: the bundle's product ID. */
+  bundleId?: string;
 }
 
 export interface Customer extends Base {
