@@ -6,7 +6,7 @@ A Shopify-style admin for **all of your websites** in one place. Switch between 
 | --- | --- | --- |
 | **Home** | KPIs, setup checklist, to-dos | Appwrite, GA4 |
 | **Orders** | All orders, Drafts, Abandoned checkouts (one-click recovery email) | Appwrite, Resend |
-| **Products** | All products, Collections, Inventory (bulk stock) | Appwrite |
+| **Products** | All products (tick several to list, unlist, draft, archive, tag, add to a collection or delete), Collections, Inventory (bulk stock) | Appwrite |
 | **Customers** | All customers (marketing opt-in), Segments (rule builder) | Appwrite |
 | **Marketing** | Campaigns (send to a segment), Email designer (drag-and-drop), Automations (cart reminder, welcome, win-back) | [GrapesJS](https://github.com/GrapesJS/grapesjs) (BSD), Resend, Appwrite scheduled function |
 | **Discounts** | Percent/fixed codes with minimums, limits, dates, applied at checkout | Stripe coupons, PayPal |

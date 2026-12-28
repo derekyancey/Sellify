@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Check, FileArchive, ImageOff, Infinity as InfinityIcon, Layers, Package, Plus, Search, Trash2, Upload, X, Zap } from "lucide-react";
 import { useSort } from "../lib/useSort";
 import { Link } from "react-router-dom";
@@ -12,6 +12,7 @@ import { fullTitle, isBundle, missingDeliverable, type Collection, type Product,
 import { isSmart, matchesRules, syncCollections } from "../lib/collections";
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, Textarea } from "../components/ui";
 import { downloadCsv } from "./Orders";
+import { BulkActions } from "./products/BulkActions";
 import { redirectMoved } from "../lib/redirects";
 import { productPath, slug, storeUrl, uniqueHandle } from "../lib/urls";
 
@@ -46,13 +47,27 @@ export default function Products() {
     inventory: p => (p.tracksInventory === false ? null : p.inventory),
   }, { id: "products" });
 
+  // Ticked products stay ticked while searching or filtering, so a selection can be built up over several searches.
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const lastPick = useRef<string | null>(null);
+  const selected = (data ?? []).filter(p => picked.has(p.$id));
+  const shownPicked = rows.filter(p => picked.has(p.$id)).length;
+  const allShown = rows.length > 0 && shownPicked === rows.length;
+  const pick = (ids: string[], on: boolean) => setPicked(prev => { const n = new Set(prev); for (const id of ids) on ? n.add(id) : n.delete(id); return n; });
+  /** Tick one row; with Shift, every row from the last one ticked to this one. */
+  const pickRow = (id: string, on: boolean, range: boolean) => {
+    const order = sort.rows.map(p => p.$id), from = lastPick.current ? order.indexOf(lastPick.current) : -1, to = order.indexOf(id);
+    pick(range && from >= 0 ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : [id], on);
+    lastPick.current = id;
+  };
+
   return (
     <>
       <PageHeader title="Products" subtitle={`${data?.length ?? 0} products`} actions={<>
         <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Upload className="size-4" />Import</Link>
-        <Button onClick={() => downloadCsv(`${storeSlug(s)}-products.csv`, rows.flatMap(p => variantsOf(p).map(v => ({
+        <Button onClick={() => downloadCsv(`${storeSlug(s)}-products.csv`, (selected.length ? selected : rows).flatMap(p => variantsOf(p).map(v => ({
           handle: p.handle ?? "", title: p.title, subtitle: p.subtitle ?? "", status: p.status, vendor: p.vendor ?? "", type: p.productType ?? "", tags: (p.tags ?? []).join(", "),
-          variant: v.title, sku: v.sku ?? "", downloadFile: v.deliverableName || p.deliverableName || "", price: v.price, compareAtPrice: v.compareAtPrice ?? "", inventory: p.tracksInventory === false ? "not tracked" : v.inventory, image: p.imageUrl ?? "" }))))}>Export</Button>
+          variant: v.title, sku: v.sku ?? "", downloadFile: v.deliverableName || p.deliverableName || "", price: v.price, compareAtPrice: v.compareAtPrice ?? "", inventory: p.tracksInventory === false ? "not tracked" : v.inventory, image: p.imageUrl ?? "" }))))}>{selected.length ? `Export ${selected.length} selected` : "Export"}</Button>
         <Button variant="primary" onClick={() => setEditing(blank(s))}><Plus className="size-4" />Add product</Button>
       </>} />
       <Card>
@@ -69,12 +84,22 @@ export default function Products() {
           </p>
         )}
         {error && <ErrorBox error={error} />}
+        <BulkActions key={s.$id} siteId={s.$id} selected={selected} hidden={selected.length - shownPicked} products={data ?? []} collections={cols.data ?? []} disabled={loading}
+          onSelect={ids => setPicked(new Set(ids))} onChanged={() => { reload(); cols.reload(); }} />
         {loading ? <Loading /> : (
-          <Table head={["", sort.th("Product", "title"), sort.th("Status", "status"), "Download", sort.th("Inventory", "inventory"), sort.th("Type", "type"), sort.th("Price", "price")]} empty={!rows.length}>
+          <Table head={[<input type="checkbox" className="block size-4 cursor-pointer" aria-label="Select all shown products" checked={allShown} disabled={!rows.length}
+            ref={el => { if (el) el.indeterminate = shownPicked > 0 && !allShown; }} onChange={() => pick(rows.map(p => p.$id), !allShown)} />, "", sort.th("Product", "title"), sort.th("Status", "status"), "Download", sort.th("Inventory", "inventory"), sort.th("Type", "type"), sort.th("Price", "price")]} empty={!rows.length}>
             {sort.rows.map(p => {
               const vs = variantsOf(p);
               return (
-                <tr key={p.$id} onClick={() => setEditing({ ...p, variants: vs.map(v => ({ ...v })), images: p.images ?? (p.imageUrl ? [{ src: p.imageUrl }] : []) })} className="cursor-pointer hover:bg-zinc-50">
+                <tr key={p.$id} onClick={() => setEditing({ ...p, variants: vs.map(v => ({ ...v })), images: p.images ?? (p.imageUrl ? [{ src: p.imageUrl }] : []) })} className={`cursor-pointer ${picked.has(p.$id) ? "bg-sky-50/60 hover:bg-sky-50" : "hover:bg-zinc-50"}`}>
+                  {/* the whole cell ticks the box, so a near miss doesn't open the editor */}
+                  <td className="w-10 p-0" onClick={e => e.stopPropagation()}>
+                    <label className="flex cursor-pointer select-none items-center px-4 py-5">
+                      <input type="checkbox" className="size-4 cursor-pointer" aria-label={`Select ${fullTitle(p)}`} checked={picked.has(p.$id)}
+                        onChange={e => pickRow(p.$id, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey)} />
+                    </label>
+                  </td>
                   <Td className="w-12">{p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" className="size-9 rounded-md object-cover" /> : <div className="grid size-9 place-items-center rounded-md bg-zinc-100 text-zinc-400"><ImageOff className="size-4" /></div>}</Td>
                   <Td><div className="font-medium">{p.title}</div>{p.subtitle && <div className="text-xs text-zinc-500">{p.subtitle}</div>}{vs.length > 1 && <div className="text-xs text-zinc-500">{vs.length} variants</div>}</Td>
                   <Td><Badge tone={statusTone(p.status)}>{p.status}</Badge></Td>
