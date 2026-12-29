@@ -8,7 +8,7 @@ import { num, pct } from "../lib/format";
 import { Card, ErrorBox, Loading, NeedsSetup, PageHeader, Stat, Table, Td, cx } from "../components/ui";
 
 const ACCESS_HINT = "Check Store settings → Connections: the connected Google account (or the shared service account) needs access to this property.";
-const axis = { tick: { fontSize: 11, fill: "#71717a" }, tickLine: false, axisLine: false } as const;
+const axis = { tick: { fontSize: 11, fill: "#5f6368" }, tickLine: false, axisLine: false } as const;
 
 export default function Analytics() {
   const { site } = useSite(); const s = site!;
@@ -16,8 +16,8 @@ export default function Analytics() {
   return (
     <>
       <PageHeader title="Analytics" subtitle="Google Analytics 4 and Google Search Console — both free"
-        actions={<div className="flex rounded-lg bg-zinc-200/70 p-0.5 text-sm">
-          {[7, 28, 90].map(d => <button key={d} onClick={() => setDays(d)} className={cx("rounded-md px-3 py-1", days === d ? "bg-white font-medium shadow-sm" : "text-zinc-600")}>{d} days</button>)}
+        actions={<div className="flex rounded-full bg-zinc-100 p-1 text-sm">
+          {[7, 28, 90].map(d => <button key={d} onClick={() => setDays(d)} className={cx("rounded-full px-3 py-1", days === d ? "bg-white font-medium shadow-sm" : "text-zinc-600")}>{d} days</button>)}
         </div>} />
       <div className="space-y-6">
         {s.ga4PropertyId ? <Ga4 propertyId={s.ga4PropertyId} days={days} /> : <NeedsSetup what="Google Analytics 4" />}
@@ -35,7 +35,7 @@ function Ga4({ propertyId, days }: { propertyId: string; days: number }) {
   const t = data.totals;
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Google Analytics</h2>
+      <h2 className="font-display text-2xl font-normal">Google Analytics</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Sessions" value={num(t.sessions)} /><Stat label="Users" value={num(t.activeUsers)} />
         <Stat label="Page views" value={num(t.screenPageViews)} /><Stat label="Key events" value={num(t.conversions)} />
@@ -44,9 +44,9 @@ function Ga4({ propertyId, days }: { propertyId: string; days: number }) {
       <Card title="Traffic">
         <div className="h-64"><ResponsiveContainer>
           <LineChart data={data.daily} margin={{ left: -10, right: 8 }}>
-            <CartesianGrid stroke="#f1f1f3" vertical={false} /><XAxis dataKey="date" {...axis} tickFormatter={d => d.slice(5)} minTickGap={24} /><YAxis {...axis} />
+            <CartesianGrid stroke="#eff2f0" vertical={false} /><XAxis dataKey="date" {...axis} tickFormatter={d => d.slice(5)} minTickGap={24} /><YAxis {...axis} />
             <Tooltip /><Legend wrapperStyle={{ fontSize: 12 }} />
-            <Line dataKey="sessions" name="Sessions" stroke="#16a34a" strokeWidth={2} dot={false} />
+            <Line dataKey="sessions" name="Sessions" stroke="var(--color-brand-500)" strokeWidth={2} dot={false} />
             <Line dataKey="users" name="Users" stroke="#0284c7" strokeWidth={2} dot={false} />
           </LineChart>
         </ResponsiveContainer></div>
@@ -56,7 +56,7 @@ function Ga4({ propertyId, days }: { propertyId: string; days: number }) {
           <div className="h-56"><ResponsiveContainer>
             <BarChart data={data.sources} layout="vertical" margin={{ left: 30 }}>
               <XAxis type="number" {...axis} /><YAxis type="category" dataKey="name" {...axis} width={100} /><Tooltip />
-              <Bar dataKey="sessions" fill="#16a34a" radius={[0, 4, 4, 0]} />
+              <Bar dataKey="sessions" fill="var(--color-brand-500)" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer></div>
         </Card>
@@ -79,7 +79,7 @@ function Gsc({ property, days }: { property: string; days: number }) {
   const t = data.totals;
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Google Search</h2>
+      <h2 className="font-display text-2xl font-normal">Google Search</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Clicks" value={num(t.clicks)} /><Stat label="Impressions" value={num(t.impressions)} />
         <Stat label="CTR" value={pct(t.ctr)} /><Stat label="Avg. position" value={t.position.toFixed(1)} />
@@ -87,7 +87,7 @@ function Gsc({ property, days }: { property: string; days: number }) {
       <Card title="Search performance">
         <div className="h-64"><ResponsiveContainer>
           <LineChart data={data.daily} margin={{ left: -10, right: 8 }}>
-            <CartesianGrid stroke="#f1f1f3" vertical={false} /><XAxis dataKey="date" {...axis} tickFormatter={d => d.slice(5)} minTickGap={24} />
+            <CartesianGrid stroke="#eff2f0" vertical={false} /><XAxis dataKey="date" {...axis} tickFormatter={d => d.slice(5)} minTickGap={24} />
             <YAxis yAxisId="c" {...axis} /><YAxis yAxisId="i" orientation="right" {...axis} />
             <Tooltip /><Legend wrapperStyle={{ fontSize: 12 }} />
             <Line yAxisId="c" dataKey="clicks" name="Clicks" stroke="#2563eb" strokeWidth={2} dot={false} />

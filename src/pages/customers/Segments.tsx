@@ -80,7 +80,7 @@ function Builder({ initial, customers, currency, onSave, onCancel, onDelete }: {
         <Button variant="ghost" onClick={() => setSeg({ ...seg, rules: [...seg.rules, { field: "ordersCount", op: "gt", value: "0" }] })}><Plus className="size-4" />Add condition</Button>
         {preview.length > 0 && (
           <div className="rounded-lg bg-zinc-50 p-3 text-sm">
-            <div className="mb-1 text-xs font-medium uppercase text-zinc-500">Preview</div>
+            <div className="mb-1 text-xs font-medium text-zinc-500">Preview</div>
             {preview.slice(0, 5).map(c => <div key={c.$id} className="flex justify-between"><span>{c.name} <span className="text-zinc-500">{c.email}</span></span><span>{money(c.totalSpent, currency)}</span></div>)}
             {preview.length > 5 && <div className="text-zinc-500">…and {preview.length - 5} more</div>}
           </div>

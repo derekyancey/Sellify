@@ -119,7 +119,7 @@ function Editor({ kind, initial, all, onClose, onSaved }: { kind: Kind; initial:
 
   return (
     <Modal open wide title={initial.$id ? `Edit ${art ? "post" : "page"}` : `Create ${art ? "post" : "page"}`} onClose={onClose}
-      footer={<>{initial.$id && <Button variant="ghost" className="mr-auto text-red-600" onClick={del}>Delete</Button>}<Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
+      footer={<>{initial.$id && <Button variant="ghost" className="mr-auto !text-red-600" onClick={del}>Delete</Button>}<Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
       {err && <ErrorBox error={err} />}
       {initial.source === "shopify" && <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">Imported from Shopify. Importing again overwrites these fields.</p>}
       <Field label="Title"><Input value={r.title ?? ""} onChange={e => setR(x => ({ ...x, title: e.target.value, handle: handleTouched ? x.handle : "" }))} /></Field>

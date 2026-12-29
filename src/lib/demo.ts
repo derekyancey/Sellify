@@ -1,4 +1,4 @@
-import type { Campaign, Checkout, Collection, Customer, Discount, EmailTemplate, Order, Product, Site } from "./types";
+import type { Campaign, Checkout, Collection, Customer, Discount, Download, EmailTemplate, Order, Product, Site } from "./types";
 import { starterTemplate } from "./emailStarter";
 
 // Deterministic pseudo-random so demo numbers stay stable between reloads.
@@ -80,7 +80,20 @@ export function buildDemo() {
         total: p.price * q, currency: s.currency, status: i % 2 ? "expired" : "open", email: i === 3 ? undefined : pick(cs).email });
     }
   }
-  return { sites, products, customers, orders, collections, discounts, templates, campaigns, checkouts, segments: [] };
+  // Free products, claimed as $0 orders; some of those people also bought something.
+  const downloads: Download[] = [];
+  const frees = ["Brewing Guide PDF", "Latte Art Poster"].map((title): Product => ({ $id: id(), $createdAt: ago(150), siteId: "site_coffee", title, price: 0, inventory: 0, status: "active",
+    description: "", tracksInventory: false, deliverableFileId: id(), deliverableName: `${title}.zip` }));
+  products.push(...frees);
+  const buyers = customers.filter(c => c.siteId === "site_coffee");
+  for (let i = 0; i < 64; i++) {
+    const p = frees[rand() > 0.3 ? 0 : 1], repeat = rand() > 0.6 ? pick(buyers) : null, at = ago(Math.floor(rand() * rand() * 330));
+    const name = repeat?.name ?? `${pick(first)} ${pick(last)}`, email = repeat?.email ?? `fan${i}@example.com`, orderId = id();
+    orders.push({ $id: orderId, $createdAt: at, siteId: "site_coffee", number: 900 - i, customerId: repeat?.$id, customerName: name, customerEmail: email, total: 0,
+      items: [{ productId: p.$id, title: p.title, quantity: 1, price: 0 }], financialStatus: "paid", fulfillmentStatus: "fulfilled", paymentProvider: "free" });
+    if (i % 2) downloads.push({ $id: id(), $createdAt: at, siteId: "site_coffee", orderId, productId: p.$id, customerEmail: email, downloadCount: i % 6 === 1 ? 0 : 1 + (i % 3), maxDownloads: 5, createdAt: at, lastDownloadAt: at });
+  }
+  return { downloads, sites, products, customers, orders, collections, discounts, templates, campaigns, checkouts, segments: [] };
 }
 
 /* ---------- Mock responses for the Python "site-ops" function in demo mode ---------- */

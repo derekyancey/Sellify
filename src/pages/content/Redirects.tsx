@@ -191,7 +191,7 @@ function Editor({ initial, all, onClose, onSaved }: { initial: Partial<Redirect>
   const del = async () => { if (initial.$id && confirm(`Delete the redirect from ${initial.path}?`)) { await remove("redirects", initial.$id); onSaved(); } };
   return (
     <Modal open title={initial.$id ? "Edit redirect" : "Create redirect"} onClose={onClose}
-      footer={<>{initial.$id && <Button variant="ghost" className="mr-auto text-red-600" onClick={del}>Delete</Button>}<Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
+      footer={<>{initial.$id && <Button variant="ghost" className="mr-auto !text-red-600" onClick={del}>Delete</Button>}<Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
       {err && <ErrorBox error={err} />}
       <Field label="Redirect from" hint={`The old path, e.g. /products/old-name. Matched without the domain${s.domain ? ` (${s.domain})` : ""}, ignoring case.`}>
         <Input className="font-mono" value={path} onChange={e => setPath(e.target.value)} placeholder="/products/old-name" /></Field>

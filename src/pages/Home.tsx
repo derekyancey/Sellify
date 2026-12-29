@@ -42,7 +42,7 @@ export default function HomePage() {
   const sold = new Map<string, number>();
   paid.forEach(o => o.items.forEach(li => sold.set(li.title, (sold.get(li.title) ?? 0) + li.quantity)));
   const top = [...sold].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const lowStock = products.filter(p => p.status === "active" && p.inventory < 10);
+  const lowStock = products.filter(p => p.status === "active" && p.tracksInventory !== false && p.inventory < 10);
   const toFulfill = orders.filter(o => o.fulfillmentStatus === "unfulfilled" && o.financialStatus === "paid");
 
   return (
@@ -50,7 +50,7 @@ export default function HomePage() {
       <PageHeader title={`Welcome back`} subtitle={`${s.name} · last 30 days`} />
       <SetupChecklist site={s} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Revenue" value={money(revenue, s.currency)} sub={`${paid.length} paid orders`} />
+        <Stat lead label="Revenue" value={money(revenue, s.currency)} sub={`${paid.length} paid orders`} />
         <Stat label="Orders" value={num(recent.length)} sub={`${toFulfill.length} to fulfill`} />
         <Stat label="Avg. order" value={money(paid.length ? revenue / paid.length : 0, s.currency)} />
         <Stat label="Sessions (GA4)" value={traffic.data?.ga ? num(traffic.data.ga.totals.sessions) : "–"}
@@ -69,12 +69,12 @@ export default function HomePage() {
           <div className="h-64">
             <ResponsiveContainer>
               <AreaChart data={chart} margin={{ left: -10, right: 8 }}>
-                <defs><linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#16a34a" stopOpacity={0.25} /><stop offset="1" stopColor="#16a34a" stopOpacity={0} /></linearGradient></defs>
-                <CartesianGrid stroke="#f1f1f3" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#71717a" }} tickLine={false} axisLine={false} interval={4} />
-                <YAxis tick={{ fontSize: 11, fill: "#71717a" }} tickLine={false} axisLine={false} />
+                <defs><linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--color-brand-500)" stopOpacity={0.25} /><stop offset="1" stopColor="var(--color-brand-500)" stopOpacity={0} /></linearGradient></defs>
+                <CartesianGrid stroke="#eff2f0" vertical={false} />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#5f6368" }} tickLine={false} axisLine={false} interval={4} />
+                <YAxis tick={{ fontSize: 11, fill: "#5f6368" }} tickLine={false} axisLine={false} />
                 <Tooltip formatter={(v) => money(Number(v), s.currency)} />
-                <Area type="monotone" dataKey="revenue" stroke="#16a34a" strokeWidth={2} fill="url(#rev)" />
+                <Area type="monotone" dataKey="revenue" stroke="var(--color-brand-500)" strokeWidth={2} fill="url(#rev)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>

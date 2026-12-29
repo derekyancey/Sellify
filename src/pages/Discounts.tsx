@@ -73,7 +73,7 @@ function Editor({ initial, existing, describe, onClose, onSaved }: { initial: Dr
 
   return (
     <Modal open title={d.$id ? `Edit ${d.code}` : "Create discount"} onClose={onClose} footer={<>
-      {d.$id && <Button variant="ghost" className="mr-auto text-red-600" onClick={async () => { if (confirm(`Delete ${d.code}?`)) { await remove("discounts", d.$id!); onSaved(); } }}>Delete</Button>}
+      {d.$id && <Button variant="ghost" className="mr-auto !text-red-600" onClick={async () => { if (confirm(`Delete ${d.code}?`)) { await remove("discounts", d.$id!); onSaved(); } }}>Delete</Button>}
       <Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
       {err && <ErrorBox error={err} />}
       <Field label="Code">

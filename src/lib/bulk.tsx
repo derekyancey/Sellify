@@ -34,7 +34,7 @@ export function useSelection<T extends Row>(all: T[], matching: T[], shown: T[])
     /** The first cell of a row. The whole cell ticks the box, so a near miss doesn't open the row. Shift ticks a range. */
     cell: (row: T, label: string) => (
       <td className="w-10 p-0" onClick={e => e.stopPropagation()}>
-        <label className="flex cursor-pointer select-none items-center px-4 py-3">
+        <label className="flex cursor-pointer select-none items-center px-5 py-3.5">
           <input type="checkbox" className="size-4 cursor-pointer" aria-label={`Select ${label}`} checked={has(row.$id)} onChange={e => {
             const order = shown.map(r => r.$id), from = last.current ? order.indexOf(last.current) : -1, to = order.indexOf(row.$id);
             const range = (e.nativeEvent as MouseEvent).shiftKey && from >= 0;
@@ -44,7 +44,7 @@ export function useSelection<T extends Row>(all: T[], matching: T[], shown: T[])
         </label>
       </td>
     ),
-    rowClass: (id: string) => has(id) ? "bg-sky-50/60 hover:bg-sky-50" : "hover:bg-zinc-50",
+    rowClass: (id: string) => has(id) ? "bg-sage/40 hover:bg-sage/60" : "hover:bg-zinc-50",
   };
 }
 export type Selection<T extends Row> = ReturnType<typeof useSelection<T>>;
@@ -107,8 +107,8 @@ export function BulkBar<T extends Row>({ sel, bulk, disabled, children }: { sel:
         </div>
       )}
       {(n > 0 || busy) && (
-        <div role="toolbar" aria-label="Actions for selected rows" className="sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2">
-          <span className="px-1 text-sm font-medium" aria-live="polite">
+        <div role="toolbar" aria-label="Actions for selected rows" className="sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-3xl border border-zinc-200 bg-white p-2 [&_button]:whitespace-nowrap">
+          <span className="px-3 text-sm font-medium" aria-live="polite">
             {busy ? `Working… ${bulk.working}. Keep this page open.` : `${n.toLocaleString()} selected`}
             {!busy && sel.hidden > 0 && <span className="font-normal text-zinc-500"> ({sel.hidden} not shown)</span>}
           </span>

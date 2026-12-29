@@ -91,7 +91,7 @@ function Editor({ initial, data, onClose, onDone }: { initial: Partial<Campaign>
 
   return (
     <Modal open title={c.$id ? c.name || "Campaign" : "Create campaign"} onClose={onClose} footer={locked ? <Button onClick={onClose}>Close</Button> : <>
-      {c.$id && <Button variant="ghost" className="mr-auto text-red-600" onClick={async () => { if (confirm("Delete this draft?")) { await remove("campaigns", c.$id!); onDone(); } }}>Delete</Button>}
+      {c.$id && <Button variant="ghost" className="mr-auto !text-red-600" onClick={async () => { if (confirm("Delete this draft?")) { await remove("campaigns", c.$id!); onDone(); } }}>Delete</Button>}
       <Button loading={busy === "save"} onClick={saveDraft}>Save draft</Button>
       <Button variant="primary" loading={busy === "send"} disabled={s.emailStatus !== "verified"} onClick={send}><Send className="size-4" />Send now</Button></>}>
       {err && <ErrorBox error={err} />}

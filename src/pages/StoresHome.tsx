@@ -12,7 +12,7 @@ import { cleanDomain } from "./StoreSettings";
 
 const progress = (s: Site) => [!!s.domain, !!s.hostingSiteId, !!(s.ga4PropertyId && s.gscProperty), s.emailStatus === "verified"];
 const initials = (n: string) => n.split(/\s+/).filter(w => /[a-z0-9]/i.test(w[0] ?? "")).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
-const COLORS = ["bg-emerald-600", "bg-sky-600", "bg-violet-600", "bg-amber-600", "bg-rose-600", "bg-teal-600"];
+const COLORS = ["bg-[#5c6b56]", "bg-[#8a7d4f]", "bg-[#725466]", "bg-[#2b6b80]", "bg-[#8a5a44]", "bg-[#4d5a78]"];
 
 export default function StoresHome() {
   const { sites, reload } = useStores();
@@ -45,17 +45,17 @@ export default function StoresHome() {
         {shown.map((s, i) => {
           const p = progress(s), done = p.filter(Boolean).length, st = stats[s.$id];
           return (
-            <Link key={s.$id} to={`/stores/${s.$id}`} className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-zinc-400 hover:shadow">
+            <Link key={s.$id} to={`/stores/${s.$id}`} className="group flex flex-col rounded-2xl border border-zinc-200 bg-white p-5 transition-colors hover:border-zinc-400">
               <div className="flex items-center gap-3">
-                <div className={`grid size-10 shrink-0 place-items-center rounded-lg font-bold text-white ${COLORS[i % COLORS.length]}`}>{initials(s.name)}</div>
+                <div className={`grid size-10 shrink-0 place-items-center rounded-full text-sm font-medium text-white ${COLORS[i % COLORS.length]}`}>{initials(s.name)}</div>
                 <div className="min-w-0">
-                  <div className="truncate font-semibold group-hover:underline">{s.name}</div>
+                  <div className="truncate font-medium group-hover:underline">{s.name}</div>
                   <div className="flex items-center gap-1 truncate text-sm text-zinc-500"><Globe className="size-3.5 shrink-0" />{s.domain || <em>No URL yet</em>}</div>
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                <div className="rounded-lg bg-zinc-50 px-3 py-2"><div className="text-xs text-zinc-500">Sales (30d)</div><div className="font-semibold tabular-nums">{money(st?.revenue ?? 0, s.currency)}</div></div>
-                <div className="rounded-lg bg-zinc-50 px-3 py-2"><div className="text-xs text-zinc-500">Orders (30d)</div><div className="font-semibold tabular-nums">{num(st?.orders ?? 0)}</div></div>
+                <div className="rounded-lg bg-zinc-50 px-3 py-2"><div className="text-xs text-zinc-500">Sales (30d)</div><div className="font-display text-xl">{money(st?.revenue ?? 0, s.currency)}</div></div>
+                <div className="rounded-lg bg-zinc-50 px-3 py-2"><div className="text-xs text-zinc-500">Orders (30d)</div><div className="font-display text-xl">{num(st?.orders ?? 0)}</div></div>
               </div>
               <div className="mt-4 flex items-center gap-2 text-xs text-zinc-500">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100"><div className="h-full bg-brand-500" style={{ width: `${(done / p.length) * 100}%` }} /></div>
@@ -65,7 +65,7 @@ export default function StoresHome() {
             </Link>
           );
         })}
-        <button onClick={() => setAdding(true)} className="grid min-h-40 place-items-center rounded-xl border-2 border-dashed border-zinc-300 text-sm text-zinc-500 hover:border-zinc-400 hover:text-zinc-800">
+        <button onClick={() => setAdding(true)} className="grid min-h-40 place-items-center rounded-2xl border border-dashed border-zinc-300 text-sm text-zinc-500 hover:border-zinc-400 hover:text-zinc-800">
           <span className="flex items-center gap-2"><Plus className="size-4" />Add a store</span>
         </button>
       </div>

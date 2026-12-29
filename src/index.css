@@ -1,11 +1,39 @@
 @import "tailwindcss";
 
+/* The look: near-black ink on white, a pale grey-green sidebar with a sage highlight, light serif headings and
+   figures, pill buttons, hairlines instead of shadows. Everything reads its colors from these tokens. */
 @theme {
-  --color-brand-50: #eefbf4;
-  --color-brand-100: #d6f5e3;
-  --color-brand-500: #16a34a;
-  --color-brand-600: #15803d;
-  --color-brand-700: #166534;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Newsreader Variable", Charter, "Iowan Old Style", Georgia, serif;
+
+  --color-zinc-50: #f7f9f8;
+  --color-zinc-100: #eff2f0;
+  --color-zinc-200: #e2e6e3;
+  --color-zinc-300: #cfd4d1;
+  --color-zinc-400: #8d9390;
+  --color-zinc-500: #5f6368;
+  --color-zinc-600: #4c4e52;
+  --color-zinc-700: #343239;
+  --color-zinc-800: #242328;
+  --color-zinc-900: #151418;
+
+  /* status tints, muted to sit with the neutrals */
+  --color-emerald-50: #e8f1ea;
+  --color-amber-50: #f8f1df;
+  --color-sky-50: #eaf1f4;
+  --color-red-50: #fbeceb;
+
+  --color-sage: #e0e7db;
+  --color-brand-50: #eff5f0;
+  --color-brand-100: #dbe8de;
+  --color-brand-500: #2f7d4f;
+  --color-brand-600: #266641;
+  --color-brand-700: #1e5134;
 }
 
-body { @apply bg-zinc-100 text-zinc-900 antialiased; }
+@layer base {
+  body { @apply bg-white text-zinc-900 antialiased; }
+  button:not(:disabled), select:not(:disabled) { cursor: pointer; }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--color-zinc-900); }
+  :focus-visible { outline: 2px solid var(--color-zinc-900); outline-offset: 2px; }
+}

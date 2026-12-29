@@ -20,7 +20,7 @@ export const FulStatus = ({ s }: { s: FulfillmentStatus }) =>
 const addressLines = (a?: Address | null) => !a ? [] : [a.name, a.company, a.address1, a.address2,
   [a.city, a.provinceCode || a.province, a.zip].filter(Boolean).join(" "), a.country || a.countryCode, a.phone].filter(Boolean) as string[];
 
-const providerLabel: Record<PaymentProvider, string> = { stripe: "Stripe", paypal: "PayPal", manual: "Manual", shopify: "Shopify (imported)" };
+const providerLabel: Record<PaymentProvider, string> = { stripe: "Stripe", paypal: "PayPal", manual: "Manual", shopify: "Shopify (imported)", free: "Free" };
 export const paymentLink = (o: Order) =>
   o.paymentProvider === "stripe" && o.paymentRef ? `https://dashboard.stripe.com/payments/${o.paymentRef}`
   : o.paymentProvider === "paypal" && o.paymentRef ? `https://www.paypal.com/activity/payment/${o.paymentRef}` : null;
@@ -110,16 +110,16 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
   return (
     <>
       <PageHeader title={drafts ? "Draft orders" : "Orders"} subtitle={drafts ? "Manual orders waiting for payment. Mark them paid once you've been paid." : `${data?.length ?? 0} total`} actions={<>
-        {!drafts && <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Upload className="size-4" />Import</Link>}
+        {!drafts && <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-4 py-2 text-sm font-medium hover:bg-zinc-200"><Upload className="size-4" />Import</Link>}
         <Button onClick={() => downloadCsv(`${storeSlug(s)}-orders.csv`, (sel.selected.length ? sel.selected : rows).map(o => ({ order: o.number, date: orderDate(o), customer: o.customerName, email: o.customerEmail, total: o.total, payment: o.financialStatus, provider: o.paymentProvider ?? "manual", paymentRef: o.paymentRef ?? "", fulfillment: o.fulfillmentStatus, items: o.items.map(i => `${i.quantity}x ${i.title}`).join("; ") })))}><Download className="size-4" />{sel.selected.length ? `Export ${sel.selected.length} selected` : "Export"}</Button>
         <Button variant="primary" onClick={() => setCreating(true)}><Plus className="size-4" />{drafts ? "Create draft" : "Create order"}</Button>
       </>} />
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          {!drafts && <div className="flex rounded-lg bg-zinc-100 p-0.5 text-sm">
+          {!drafts && <div className="flex rounded-full bg-zinc-100 p-1 text-sm">
             {(Object.keys(filters) as FilterKey[]).map(k => (
               <button key={k} onClick={() => setParams(k === "all" ? {} : { filter: k })}
-                className={cx("rounded-md px-3 py-1 capitalize", filter === k ? "bg-white shadow-sm font-medium" : "text-zinc-600")}>{k}</button>
+                className={cx("rounded-full px-3 py-1 capitalize", filter === k ? "bg-white shadow-sm font-medium" : "text-zinc-600")}>{k}</button>
             ))}
           </div>}
           <Input placeholder="Search orders" value={q} onChange={e => setQ(e.target.value)} className="sm:ml-auto sm:max-w-xs" />
@@ -173,8 +173,8 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
           </ul>
           {(addressLines(selected.billingAddress).length > 0 || selected.externalId) && (
             <div className="grid gap-3 text-sm sm:grid-cols-2">
-              {addressLines(selected.billingAddress).length > 0 && <div><div className="text-xs font-medium uppercase text-zinc-500">Billing address</div>{addressLines(selected.billingAddress).map((l, i) => <div key={i}>{l}</div>)}</div>}
-              {selected.source === "shopify" && <div><div className="text-xs font-medium uppercase text-zinc-500">Imported from Shopify</div>
+              {addressLines(selected.billingAddress).length > 0 && <div><div className="text-xs font-medium text-zinc-500">Billing address</div>{addressLines(selected.billingAddress).map((l, i) => <div key={i}>{l}</div>)}</div>}
+              {selected.source === "shopify" && <div><div className="text-xs font-medium text-zinc-500">Imported from Shopify</div>
                 <div>Order ID {selected.externalId}</div>{selected.paymentMethod && <div>Paid with {selected.paymentMethod}</div>}
                 {selected.cancelledAt && <div className="text-red-700">Cancelled {dateTime(selected.cancelledAt)}</div>}
                 {!!selected.tags?.length && <div className="text-xs text-zinc-500">Tags: {selected.tags.join(", ")}</div>}</div>}

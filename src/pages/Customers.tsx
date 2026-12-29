@@ -54,7 +54,7 @@ export default function Customers() {
   return (
     <>
       <PageHeader title="Customers" subtitle={`${num(data?.length ?? 0)} customers · ${num(subs)} email subscribers`} actions={<>
-        <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Upload className="size-4" />Import</Link>
+        <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-4 py-2 text-sm font-medium hover:bg-zinc-200"><Upload className="size-4" />Import</Link>
         <Button onClick={() => downloadCsv(`${storeSlug(s)}-${show === "subscribers" ? "subscribers" : "customers"}.csv`, (sel.selected.length ? sel.selected : rows).map(c => ({
           name: c.name, firstName: c.firstName ?? "", lastName: c.lastName ?? "", email: c.email ?? "", phone: c.phone ?? "",
           subscribed: c.acceptsMarketing ? "yes" : "no", sms: c.acceptsSms ? "yes" : "no", orders: c.ordersCount, spent: c.totalSpent, tags: (c.tags ?? []).join(", ") })))}>{sel.selected.length ? `Export ${num(sel.selected.length)} selected` : "Export"}</Button>
@@ -62,9 +62,9 @@ export default function Customers() {
       </>} />
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg bg-zinc-100 p-0.5 text-sm">
+          <div className="flex rounded-full bg-zinc-100 p-1 text-sm">
             {([["all", "All"], ["subscribers", `Subscribers (${num(subs)})`], ["buyers", "Have ordered"]] as const).map(([k, l]) => (
-              <button key={k} onClick={() => { setShow(k); setPage(0); }} className={cx("rounded-md px-3 py-1", show === k ? "bg-white font-medium shadow-sm" : "text-zinc-600")}>{l}</button>
+              <button key={k} onClick={() => { setShow(k); setPage(0); }} className={cx("rounded-full px-3 py-1", show === k ? "bg-white font-medium shadow-sm" : "text-zinc-600")}>{l}</button>
             ))}
           </div>
           <Input placeholder="Search name, email, phone, tag" value={q} onChange={e => { setQ(e.target.value); setPage(0); }} className="min-w-0 flex-1 sm:max-w-xs" />

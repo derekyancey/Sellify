@@ -13,7 +13,7 @@ import { downloadCsv } from "./Orders";
 
 const PROVIDERS = ["stripe", "paypal", "manual"] as const;
 const LABEL = { stripe: "Stripe (card, Apple Pay, Google Pay)", paypal: "PayPal", manual: "Manual / draft" } as const;
-const axis = { tick: { fontSize: 11, fill: "#71717a" }, tickLine: false, axisLine: false } as const;
+const axis = { tick: { fontSize: 11, fill: "#5f6368" }, tickLine: false, axisLine: false } as const;
 
 /** Per-store money from Yancey's orders, plus account-wide Stripe/PayPal balances, fees and payouts. */
 export default function Finance() {
@@ -55,10 +55,10 @@ export default function Finance() {
   return (
     <>
       <PageHeader title="Finance" subtitle={`${s.name} · money in and out`} actions={<>
-        <div className="flex rounded-lg bg-zinc-200/70 p-0.5 text-sm">
-          {[30, 90, 365].map(d => <button key={d} onClick={() => setDays(d)} className={cx("rounded-md px-3 py-1", days === d ? "bg-white font-medium shadow-sm" : "text-zinc-600")}>{d === 365 ? "1 year" : `${d} days`}</button>)}
+        <div className="flex rounded-full bg-zinc-100 p-1 text-sm">
+          {[30, 90, 365].map(d => <button key={d} onClick={() => setDays(d)} className={cx("rounded-full px-3 py-1", days === d ? "bg-white font-medium shadow-sm" : "text-zinc-600")}>{d === 365 ? "1 year" : `${d} days`}</button>)}
         </div>
-        <button onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Download className="size-4" />Export for accountant</button>
+        <button onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-4 py-2 text-sm font-medium hover:bg-zinc-200"><Download className="size-4" />Export for accountant</button>
       </>} />
       {orders.error && <ErrorBox error={orders.error} />}
       {orders.loading ? <Loading /> : <>
@@ -73,9 +73,9 @@ export default function Finance() {
           <Card title="By month" className="lg:col-span-2">
             <div className="h-60"><ResponsiveContainer>
               <BarChart data={f.months} margin={{ left: -10, right: 8 }}>
-                <CartesianGrid stroke="#f1f1f3" vertical={false} /><XAxis dataKey="month" {...axis} /><YAxis {...axis} />
+                <CartesianGrid stroke="#eff2f0" vertical={false} /><XAxis dataKey="month" {...axis} /><YAxis {...axis} />
                 <Tooltip formatter={v => money(Number(v), s.currency)} /><Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="sales" name="Sales" fill="#16a34a" radius={[4, 4, 0, 0]} /><Bar dataKey="refunds" name="Refunds" fill="#f87171" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="sales" name="Sales" fill="var(--color-brand-500)" radius={[4, 4, 0, 0]} /><Bar dataKey="refunds" name="Refunds" fill="#f87171" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer></div>
           </Card>

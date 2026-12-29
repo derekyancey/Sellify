@@ -33,7 +33,7 @@ export default function StoreSettings() {
   return (
     <>
       <PageHeader title="Store settings" subtitle={s.name} />
-      <div className="rounded-xl border border-zinc-200 bg-white px-5 shadow-sm">
+      <div className="rounded-xl border border-zinc-200 bg-white px-5">
         <Section id="general" title="General" desc="Shown on receipts, emails and in your store list."><General site={s} save={save} /></Section>
         <Section id="url" title="Store URL" desc="The web address customers visit. You can add one later or change it any time.">
           <StoreUrl site={s} others={sites.filter(x => x.$id !== s.$id)} save={save} sp={sp} />

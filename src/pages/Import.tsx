@@ -116,7 +116,7 @@ export default function Import() {
                   <div className="mt-1 text-sm"><strong>{num(sum.main)}</strong> {sum.label} · {sum.details.join(" · ")}</div>
                   {p.file.kind === "customers" ? (
                     <div className="mt-2 space-y-2 text-sm">
-                      <div className="text-xs font-medium uppercase text-zinc-500">Import into</div>
+                      <div className="text-xs font-medium text-zinc-500">Import into</div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1">
                         {sites.map(x => (
                           <label key={x.$id} className="flex items-center gap-1.5">

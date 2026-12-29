@@ -117,7 +117,7 @@ export interface Automation extends Base {
 
 export type FinancialStatus = "pending" | "paid" | "partially_refunded" | "refunded" | "voided";
 export type FulfillmentStatus = "unfulfilled" | "partial" | "fulfilled" | "cancelled";
-export type PaymentProvider = "manual" | "stripe" | "paypal" | "shopify";
+export type PaymentProvider = "manual" | "stripe" | "paypal" | "shopify" | "free";
 export interface LineItem { productId: string | null; variantId?: string | null; title: string; quantity: number; price: number; sku?: string | null; discount?: number | null }
 export interface Order extends Base {
   siteId: string;

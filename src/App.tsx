@@ -23,6 +23,7 @@ import Abandoned from "./pages/orders/Abandoned";
 import Collections from "./pages/products/Collections";
 import CollectionEditor from "./pages/products/CollectionEditor";
 import Inventory from "./pages/products/Inventory";
+import FreeDownloads from "./pages/products/FreeDownloads";
 import Segments from "./pages/customers/Segments";
 import Discounts from "./pages/Discounts";
 import Branding from "./pages/content/Branding";
@@ -80,6 +81,7 @@ function StoreRoutes() {
         <Route path="products/collections" element={<Collections />} />
         <Route path="products/collections/:id" element={<CollectionEditor />} />
         <Route path="products/inventory" element={<Inventory />} />
+        <Route path="products/free-downloads" element={<FreeDownloads />} />
         <Route path="customers" element={<Customers />} />
         <Route path="customers/segments" element={<Segments />} />
         <Route path="marketing" element={<Navigate to="campaigns" replace />} />

@@ -1,7 +1,25 @@
 """In-memory stand-in for appwrite TablesDB (just the calls the functions use) + an Appwrite function context."""
-import builtins, copy, json, datetime as dt
+import ast, builtins, copy, json, os, re, datetime as dt
 from types import SimpleNamespace
 from appwrite.exception import AppwriteException
+
+def _enums():
+    """{table: {column: allowed values}} read from setup.py, without importing it (it needs the server SDK's admin parts)."""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "setup.py")).read()
+    named = {n: ast.literal_eval(v) for n, v in re.findall(r"^([A-Z_]+(?:STATUSES|PROVIDERS)) = (\[[^\]]*\])", src, re.M)}
+    out, table = {}, None
+    for line in src[src.index("SCHEMA = {"):].splitlines():
+        m = re.match(r'    "(\w+)": \{', line)
+        table = m.group(1) if m else table
+        for key, vals in re.findall(r'\bE\("(\w+)", (\[[^\]]*\]|[A-Z_]+)', line):
+            out.setdefault(table, {})[key] = named[vals] if vals in named else ast.literal_eval(vals)
+    return out
+ENUMS = _enums()
+
+def _check(table, data):
+    for k, allowed in ENUMS.get(table, {}).items():
+        if (data or {}).get(k) is not None and data[k] not in allowed:
+            raise AppwriteException(f"Invalid document structure: Attribute \"{k}\" must be one of {allowed}", 400)
 
 class FakeDB:
     def __init__(self): self.t = {}
@@ -11,11 +29,13 @@ class FakeDB:
         if r is None: raise AppwriteException("not found", 404)
         return copy.deepcopy(r)
     def create_row(self, db, table, rid, data, permissions=None):
+        _check(table, data)
         if rid == "unique()": rid = f"r{len(self._tab(table))+1}"
         if rid in self._tab(table): raise AppwriteException("exists", 409)
         row = {**copy.deepcopy(data), "$id": rid, "$createdAt": dt.datetime.now(dt.timezone.utc).isoformat()}
         self._tab(table)[rid] = row; return copy.deepcopy(row)
     def update_row(self, db, table, rid, data=None, permissions=None):
+        _check(table, data)
         r = self._tab(table).get(rid)
         if r is None: raise AppwriteException("not found", 404)
         r.update(copy.deepcopy(data or {})); return copy.deepcopy(r)

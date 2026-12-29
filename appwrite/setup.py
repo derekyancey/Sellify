@@ -47,7 +47,8 @@ E = lambda key, elements, default: ("enum", key, False, {"elements": elements, "
 PRODUCT_STATUSES = ["active", "draft", "archived", "unlisted"]
 FINANCIAL_STATUSES = ["pending", "paid", "partially_refunded", "refunded", "voided"]
 FULFILLMENT_STATUSES = ["unfulfilled", "partial", "fulfilled", "cancelled"]
-PAYMENT_PROVIDERS = ["manual", "stripe", "paypal", "shopify"]
+PAYMENT_PROVIDERS = ["manual", "stripe", "paypal", "shopify", "free"]  # free = a $0 cart, no payment
+CHECKOUT_PROVIDERS = ["stripe", "paypal", "free"]
 
 # Changes to columns that already exist on older installs (safe to re-run).
 MIGRATIONS = [
@@ -57,6 +58,7 @@ MIGRATIONS = [
     ("orders", "financialStatus", lambda db: db.update_enum_column(DB_ID, "orders", "financialStatus", FINANCIAL_STATUSES, False, "pending")),
     ("orders", "fulfillmentStatus", lambda db: db.update_enum_column(DB_ID, "orders", "fulfillmentStatus", FULFILLMENT_STATUSES, False, "unfulfilled")),
     ("orders", "paymentProvider", lambda db: db.update_enum_column(DB_ID, "orders", "paymentProvider", PAYMENT_PROVIDERS, False, "manual")),
+    ("checkouts", "provider", lambda db: db.update_enum_column(DB_ID, "checkouts", "provider", CHECKOUT_PROVIDERS, False, "stripe")),
 ]
 
 SCHEMA = {
@@ -112,7 +114,7 @@ SCHEMA = {
     # Carts that were sent to Stripe/PayPal. Only the checkout function (server key) touches these.
     "checkouts": {
         "public_read": False,
-        "columns": [S("siteId", 36, True), E("provider", ["stripe", "paypal"], "stripe"), S("providerRef", 128), LT("items"),
+        "columns": [S("siteId", 36, True), E("provider", CHECKOUT_PROVIDERS, "stripe"), S("providerRef", 128), LT("items"),
                     F("total", True, min=0), S("currency", 8), E("status", ["open", "completed", "expired"], "open"), S("email", 255),
                     S("discountCode", 32), S("discountId", 36), F("discountAmount", min=0), B("acceptsMarketing", default=False), D("recoveryEmailedAt")],
         "indexes": [("by_ref", TablesDBIndexType.KEY, ["providerRef"]), ("by_site", TablesDBIndexType.KEY, ["siteId"])],

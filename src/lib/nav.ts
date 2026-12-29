@@ -21,6 +21,7 @@ export const NAV: NavGroup[] = [
     { to: "/products", label: "Products", icon: Box, children: [
       { to: "/products/collections", label: "Collections" },
       { to: "/products/inventory", label: "Inventory" },
+      { to: "/products/free-downloads", label: "Free downloads" },
       { to: "/products/gift-cards", label: "Gift cards", planned: {
         what: "Sell and redeem gift cards at checkout.",
         approach: "Custom: a gift card is a product whose paid order issues a code in a giftCards table; checkout redeems it like a discount with a running balance. No third-party cost." } },
