@@ -53,6 +53,29 @@ sent.clear(); buy([{"productId": "mug"}])
 rc = next(m for m in sent if m["to"] == "buyer@example.com")
 ok("download?token" not in rc["html"] and "getting your order ready" in rc["html"], "physical order: no download block, normal message")
 
+# --- fulfillment: sending every download fulfils the order; anything left to ship or upload keeps it open
+db.create_row("y", "products", "soon", {"siteId": "site1", "title": "Soon Pack", "price": 5.0, "status": "active", "inventory": 0, "tracksInventory": False, "variants": "[]"})
+for pid, parts in (("kit", ["lut"]), ("halfkit", ["lut", "soon"])):
+    db.create_row("y", "products", pid, {"siteId": "site1", "title": pid, "price": 20.0, "status": "active", "inventory": 0, "tracksInventory": False,
+                  "variants": "[]", "bundleProductIds": json.dumps(parts)})
+def status_after(pids):
+    r = buy([{"productId": x} for x in pids])
+    return db.get_row("y", "orders", r["orderId"])["fulfillmentStatus"]
+ok(status_after(["lut"]) == "fulfilled", "digital order: fulfilled once the receipt with its links is sent")
+ok(status_after(["kit"]) == "fulfilled", "bundle whose files are all there: fulfilled")
+ok(status_after(["mug"]) == "unfulfilled", "physical order: stays unfulfilled")
+ok(status_after(["lut", "mug"]) == "unfulfilled", "download + physical item: stays unfulfilled")
+ok(status_after(["soon"]) == "unfulfilled", "file not uploaded yet: stays unfulfilled")
+ok(status_after(["halfkit"]) == "unfulfilled", "bundle missing a file: stays unfulfilled")
+db.update_row("y", "sites", "site1", {"emailReceipts": False})
+ok(status_after(["lut"]) == "unfulfilled", "receipt emails off: nothing was sent, so not fulfilled")
+db.update_row("y", "sites", "site1", {"emailReceipts": True})
+good_send = emails.send
+def broken_send(*a, **k): raise RuntimeError("Resend is down")
+emails.send = broken_send
+ok(status_after(["lut"]) == "unfulfilled", "receipt failed to send: not fulfilled")
+emails.send = good_send
+
 # --- store's own design WITHOUT {{downloads}}: block is still added
 db.create_row("y", "templates", "t1", {"siteId": "site1", "kind": "receipt", "subject": "Thanks {{first_name}}! #{{order_number}}",
               "html": "<html><body><h1>Hey {{customer_name}}</h1><p>Total {{order_total}}</p>{{order_items}}</body></html>"})

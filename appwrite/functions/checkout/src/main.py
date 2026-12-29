@@ -95,6 +95,7 @@ def _complete(req, store, result, log=print):
         if emails.get(site, "emailReceipts") is not False and order.get("customerEmail"):
             emails.send(site, order["customerEmail"], *emails.order_receipt(site, order, store.email_template(order["siteId"], "receipt")), idempotency_key=f"receipt-{order['$id']}")
             sent.append("receipt")
+            result["fulfilled"] = store.fulfil_if_delivered(order, log)
         if emails.get(site, "emailOwnerAlerts") is not False:
             emails.send(site, emails.get(site, "ownerEmail"), *emails.owner_new_order(site, order, store.email_template(order["siteId"], "owner_alert")), idempotency_key=f"alert-{order['$id']}")
             sent.append("owner")

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSort } from "../lib/useSort";
+import { useSelection } from "../lib/bulk";
+import { CustomerBulkActions } from "./customers/BulkActions";
 import { Link } from "react-router-dom";
 import { Plus, Upload } from "lucide-react";
 import { storeSlug, useSite, useStorePath } from "../context/Site";
@@ -35,6 +37,7 @@ export default function Customers() {
   useEffect(() => { setPage(0); }, [sort.sort?.key, sort.sort?.dir]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const shown = sort.rows.slice(page * PAGE, page * PAGE + PAGE);
+  const sel = useSelection(data ?? [], rows, shown);
 
   const toggle = async (c: Customer, on: boolean) => {
     // Unticking records an unsubscribe, which later imports respect; ticking is an explicit re-subscribe by you.
@@ -52,9 +55,9 @@ export default function Customers() {
     <>
       <PageHeader title="Customers" subtitle={`${num(data?.length ?? 0)} customers · ${num(subs)} email subscribers`} actions={<>
         <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Upload className="size-4" />Import</Link>
-        <Button onClick={() => downloadCsv(`${storeSlug(s)}-${show === "subscribers" ? "subscribers" : "customers"}.csv`, rows.map(c => ({
+        <Button onClick={() => downloadCsv(`${storeSlug(s)}-${show === "subscribers" ? "subscribers" : "customers"}.csv`, (sel.selected.length ? sel.selected : rows).map(c => ({
           name: c.name, firstName: c.firstName ?? "", lastName: c.lastName ?? "", email: c.email ?? "", phone: c.phone ?? "",
-          subscribed: c.acceptsMarketing ? "yes" : "no", sms: c.acceptsSms ? "yes" : "no", orders: c.ordersCount, spent: c.totalSpent, tags: (c.tags ?? []).join(", ") })))}>Export</Button>
+          subscribed: c.acceptsMarketing ? "yes" : "no", sms: c.acceptsSms ? "yes" : "no", orders: c.ordersCount, spent: c.totalSpent, tags: (c.tags ?? []).join(", ") })))}>{sel.selected.length ? `Export ${num(sel.selected.length)} selected` : "Export"}</Button>
         <Button variant="primary" onClick={() => setAdding(true)}><Plus className="size-4" />Add customer</Button>
       </>} />
       <Card>
@@ -67,11 +70,13 @@ export default function Customers() {
           <Input placeholder="Search name, email, phone, tag" value={q} onChange={e => { setQ(e.target.value); setPage(0); }} className="min-w-0 flex-1 sm:max-w-xs" />
         </div>
         {error && <ErrorBox error={error} />}
+        <CustomerBulkActions key={s.$id} sel={sel} disabled={loading} onChanged={reload} />
         {loading ? <Loading label="Loading customers…" /> : <>
-          <Table head={[sort.th("Customer", "name"), sort.th("Email", "email"), sort.th("Subscribed", "subscribed"), sort.th("Orders", "orders"),
+          <Table head={[sel.headBox, sort.th("Customer", "name"), sort.th("Email", "email"), sort.th("Subscribed", "subscribed"), sort.th("Orders", "orders"),
             sort.th("Amount spent", "spent"), sort.th("Added", "added")]} empty={!rows.length}>
             {shown.map(c => (
-              <tr key={c.$id}>
+              <tr key={c.$id} className={sel.rowClass(c.$id)}>
+                {sel.cell(c, c.name)}
                 <Td><div className="font-medium">{c.name}</div>{!!c.tags?.length && <div className="max-w-[16rem] truncate text-xs text-zinc-400">{c.tags.join(", ")}</div>}</Td>
                 <Td className="text-zinc-500">{c.email || <span className="text-zinc-400">{c.phone || "no email"}</span>}</Td>
                 <Td><input type="checkbox" aria-label="Subscribed to email" checked={!!c.acceptsMarketing} disabled={!c.email} onChange={e => toggle(c, e.target.checked)} />

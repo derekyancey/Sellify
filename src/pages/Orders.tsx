@@ -1,5 +1,7 @@
 import { fullTitle, orderDate } from "../lib/types";
 import { useSort } from "../lib/useSort";
+import { useSelection } from "../lib/bulk";
+import { OrderBulkActions } from "./orders/BulkActions";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download, Mail, Plus, Trash2, Upload } from "lucide-react";
@@ -60,6 +62,7 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
     number: o => o.number, date: o => orderDate(o), customer: o => o.customerName, payment: o => o.financialStatus,
     fulfillment: o => o.fulfillmentStatus, items: o => o.items.reduce((t, i) => t + i.quantity, 0), total: o => o.total,
   }, { id: drafts ? "draft-orders" : "orders" });
+  const sel = useSelection(data ?? [], rows, sort.rows);
 
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -108,7 +111,7 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
     <>
       <PageHeader title={drafts ? "Draft orders" : "Orders"} subtitle={drafts ? "Manual orders waiting for payment. Mark them paid once you've been paid." : `${data?.length ?? 0} total`} actions={<>
         {!drafts && <Link to={sp("/import")} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"><Upload className="size-4" />Import</Link>}
-        <Button onClick={() => downloadCsv(`${storeSlug(s)}-orders.csv`, rows.map(o => ({ order: o.number, date: orderDate(o), customer: o.customerName, email: o.customerEmail, total: o.total, payment: o.financialStatus, provider: o.paymentProvider ?? "manual", paymentRef: o.paymentRef ?? "", fulfillment: o.fulfillmentStatus, items: o.items.map(i => `${i.quantity}x ${i.title}`).join("; ") })))}><Download className="size-4" />Export</Button>
+        <Button onClick={() => downloadCsv(`${storeSlug(s)}-orders.csv`, (sel.selected.length ? sel.selected : rows).map(o => ({ order: o.number, date: orderDate(o), customer: o.customerName, email: o.customerEmail, total: o.total, payment: o.financialStatus, provider: o.paymentProvider ?? "manual", paymentRef: o.paymentRef ?? "", fulfillment: o.fulfillmentStatus, items: o.items.map(i => `${i.quantity}x ${i.title}`).join("; ") })))}><Download className="size-4" />{sel.selected.length ? `Export ${sel.selected.length} selected` : "Export"}</Button>
         <Button variant="primary" onClick={() => setCreating(true)}><Plus className="size-4" />{drafts ? "Create draft" : "Create order"}</Button>
       </>} />
       <Card>
@@ -122,11 +125,13 @@ export default function Orders({ drafts = false }: { drafts?: boolean }) {
           <Input placeholder="Search orders" value={q} onChange={e => setQ(e.target.value)} className="sm:ml-auto sm:max-w-xs" />
         </div>
         {error && <ErrorBox error={error} />}
+        <OrderBulkActions key={`${s.$id}${drafts}`} site={s} sel={sel} disabled={loading || busy} onChanged={reload} />
         {loading ? <Loading /> : (
-          <Table head={[sort.th("Order", "number"), sort.th("Date", "date"), sort.th("Customer", "customer"), sort.th("Payment", "payment"),
+          <Table head={[sel.headBox, sort.th("Order", "number"), sort.th("Date", "date"), sort.th("Customer", "customer"), sort.th("Payment", "payment"),
             sort.th("Fulfillment", "fulfillment"), sort.th("Items", "items"), sort.th("Total", "total")]} empty={!rows.length}>
             {sort.rows.map(o => (
-              <tr key={o.$id} onClick={() => setSelected(o)} className="cursor-pointer hover:bg-zinc-50">
+              <tr key={o.$id} onClick={() => setSelected(o)} className={`cursor-pointer ${sel.rowClass(o.$id)}`}>
+                {sel.cell(o, `order #${o.number}`)}
                 <Td className="font-medium">#{o.number}</Td><Td>{date(orderDate(o))}</Td><Td>{o.customerName}</Td>
                 <Td><FinStatus s={o.financialStatus} /> <span className="ml-1 text-xs text-zinc-500">{providerLabel[o.paymentProvider ?? "manual"]}</span></Td><Td><FulStatus s={o.fulfillmentStatus} /></Td>
                 <Td>{o.items.reduce((t, i) => t + i.quantity, 0)}</Td><Td className="tabular-nums">{money(o.total, s.currency)}</Td>

@@ -384,6 +384,28 @@ class Store:
                             "productId": it["productId"], "hasFile": any(x["hasFile"] for x in parts), "parts": parts})
         return out
 
+    @staticmethod
+    def delivers_everything(items, downloads):
+        """True when every line of the order was delivered as downloads: each has at least one entry in `downloads`
+        (what create_downloads returned), and every file, including each one in a bundle, is there with a link."""
+        ready = lambda d: bool(d.get("hasFile") and d.get("token"))
+        by_line = {}
+        for d in downloads or []:
+            by_line.setdefault(d["index"], []).append(bool(d["parts"]) and all(ready(x) for x in d["parts"]) if d.get("bundle") else ready(d))
+        return bool(items) and all(all(by_line.get(i) or [False]) for i in range(len(items)))
+
+    def fulfil_if_delivered(self, order, log=print):
+        """Mark a new order fulfilled once the receipt with its download links has gone out. An order with anything
+        left to ship, or a file still to be uploaded, stays unfulfilled. Never raises: the payment already succeeded."""
+        if not self.delivers_everything(order["items"], order.get("downloads")):
+            return False
+        try:
+            self.db.update_row(DB, "orders", order["$id"], {"fulfillmentStatus": "fulfilled"})
+            return True
+        except Exception as e:  # noqa: BLE001
+            log(f"could not mark order {order['$id']} fulfilled: {e!r}")
+            return False
+
     def renew_links(self, order_id, now=None):
         """Give every link of an order that has expired (or expires within the hour) another LINK_DAYS days, in one
         bulk write. Download counts are kept, so each item's limit still applies."""

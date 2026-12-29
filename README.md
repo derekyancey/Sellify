@@ -5,9 +5,9 @@ A Shopify-style admin for **all of your websites** in one place. Switch between 
 | Section | Pages | Powered by (free tier) |
 | --- | --- | --- |
 | **Home** | KPIs, setup checklist, to-dos | Appwrite, GA4 |
-| **Orders** | All orders, Drafts, Abandoned checkouts (one-click recovery email) | Appwrite, Resend |
+| **Orders** | All orders (tick several to fulfil, mark paid, resend receipts, tag or delete; orders delivered fully by download are fulfilled automatically), Drafts, Abandoned checkouts (one-click recovery email) | Appwrite, Resend |
 | **Products** | All products (tick several to list, unlist, draft, archive, tag, add to a collection or delete), Collections, Inventory (bulk stock) | Appwrite |
-| **Customers** | All customers (marketing opt-in), Segments (rule builder) | Appwrite |
+| **Customers** | All customers (marketing opt-in; tick several to subscribe, unsubscribe, tag or delete), Segments (rule builder) | Appwrite |
 | **Marketing** | Campaigns (send to a segment), Email designer (drag-and-drop), Automations (cart reminder, welcome, win-back) | [GrapesJS](https://github.com/GrapesJS/grapesjs) (BSD), Resend, Appwrite scheduled function |
 | **Discounts** | Percent/fixed codes with minimums, limits, dates, applied at checkout | Stripe coupons, PayPal |
 | **Content** | Files (images for products and emails), Blog posts, Pages, URL redirects (all on Shopify's paths) | Appwrite Storage, Appwrite |
