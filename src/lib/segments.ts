@@ -6,6 +6,7 @@ export const FIELDS: Record<SegmentField, { label: string; kind: "number" | "boo
   daysSinceCreated: { label: "Days since first seen", kind: "number" },
   acceptsMarketing: { label: "Subscribed to email", kind: "bool" },
   email: { label: "Email", kind: "text" },
+  tags: { label: "Tags", kind: "text" },
 };
 export const OPS: Record<SegmentOp, string> = { gt: "is more than", lt: "is less than", eq: "is", contains: "contains" };
 export const opsFor = (f: SegmentField): SegmentOp[] =>
@@ -15,6 +16,7 @@ export const opsFor = (f: SegmentField): SegmentOp[] =>
 export const BUILT_IN: { id: string; name: string; rules: SegmentRule[] }[] = [
   { id: "all", name: "All customers", rules: [] },
   { id: "subscribers", name: "Email subscribers", rules: [{ field: "acceptsMarketing", op: "eq", value: "true" }] },
+  { id: "waitlist-lunar-studio", name: "Lunar Studio waitlist", rules: [{ field: "tags", op: "contains", value: "waitlist:lunar-studio" }] },
   { id: "repeat", name: "Repeat customers (2+ orders)", rules: [{ field: "ordersCount", op: "gt", value: "1" }] },
   { id: "big", name: "Big spenders ($200+)", rules: [{ field: "totalSpent", op: "gt", value: "199.99" }] },
   { id: "never", name: "Signed up, never ordered", rules: [{ field: "ordersCount", op: "eq", value: "0" }] },

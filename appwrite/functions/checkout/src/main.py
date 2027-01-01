@@ -9,6 +9,7 @@ checkout: PUBLIC Appwrite Function your storefronts call to take payments.
    at once and returns the success URL; the receipt email carries the download links)
   POST /config           {siteId} -> which providers are enabled (so storefronts can show the right buttons)
   POST /discount         {siteId, items, code} -> preview a discount code
+  POST /waitlist         {siteId, email, list} join a product waitlist: subscribes, tags the customer, emails a confirmation once
   GET|POST /unsubscribe  ?s=siteId&c=customerId&t=token   one-click unsubscribe from marketing email
   GET /feed.xml?site=ID  product feed for Google Merchant Center (free listings), TikTok, Pinterest, Meta
   GET /download?token=T  confirmation page for a paid digital download (email links land here)
@@ -237,6 +238,32 @@ def unsubscribe(req):
     return ("html", 200, UNSUB_PAGE.format(title="You're unsubscribed", body="You won't receive marketing emails from this store any more. Order receipts still arrive as usual."))
 
 
+WAITLISTS = {"lunar-studio": "Lunar Studio"}   # lists people can join, so the public route can't create tags of its own
+
+
+def waitlist(req):
+    """Always answers the same way, so it can't be used to check who is a customer."""
+    b = _json(req)
+    name = str(b.get("list") or "")
+    if name not in WAITLISTS:
+        raise HttpError("This waitlist isn't open", 404)
+    if b.get("website"):   # a field people never see; bots fill it in
+        return {"ok": True}
+    email = str(b.get("email") or "").strip().lower()
+    if not EMAIL_RE.match(email) or len(email) > 254:
+        raise HttpError("Enter a valid email address", 422)
+    store = _store(req)
+    site = store.site(str(b.get("siteId") or ""))
+    site_id = a(site, "$id")
+    customer_id, joined = store.join_waitlist(site_id, email, name)
+    if joined and emails.can_send(site):
+        try:
+            emails.send_waitlist(site, email, customer_id, WAITLISTS[name], os.environ.get("CHECKOUT_PUBLIC_URL"))
+        except Exception as e:  # noqa: BLE001 - they're on the list either way
+            print(f"waitlist email failed for {customer_id}: {e!r}")
+    return {"ok": True}
+
+
 def product_feed(req):
     q = getattr(req, "query", None) or {}
     store = _store(req)
@@ -376,6 +403,7 @@ ROUTES = {
     "/config": config,
     "/feed.xml": product_feed,
     "/discount": discount_preview,
+    "/waitlist": waitlist,
     "/unsubscribe": unsubscribe,
     "/download": download,
     "/account/orders": account_orders,

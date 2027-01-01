@@ -180,7 +180,7 @@ export interface Discount extends Base {
   active: boolean;
 }
 
-export type SegmentField = "totalSpent" | "ordersCount" | "acceptsMarketing" | "daysSinceCreated" | "email";
+export type SegmentField = "totalSpent" | "ordersCount" | "acceptsMarketing" | "daysSinceCreated" | "email" | "tags";
 export type SegmentOp = "gt" | "lt" | "eq" | "contains";
 export interface SegmentRule { field: SegmentField; op: SegmentOp; value: string }
 export interface Segment extends Base { siteId: string; name: string; rules: SegmentRule[] }

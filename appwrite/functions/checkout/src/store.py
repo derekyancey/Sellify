@@ -183,6 +183,27 @@ class Store:
                 patch["email"] = email.strip().lower()
             self.db.update_row(DB, "checkouts", checkout_id, patch)
 
+    def join_waitlist(self, site_id, email, name):
+        """Add an email to a waitlist: a subscribed customer tagged waitlist:<name>. -> (customer ID, newly joined?)"""
+        tag = f"waitlist:{name}"
+        found = self.db.list_rows(DB, "customers", queries=[Query.equal("siteId", site_id), Query.equal("email", email), Query.limit(1)])
+        if not found.rows:
+            c = self.db.create_row(DB, "customers", ID.unique(), {"siteId": site_id, "name": email.split("@")[0][:128], "email": email,
+                                                                 "acceptsMarketing": True, "tags": json.dumps([tag]), "source": "waitlist"})
+            return a(c, "$id"), True
+        c = found.rows[0]
+        raw = a(c, "tags")
+        try:
+            tags = raw if isinstance(raw, list) else json.loads(raw or "[]")
+        except ValueError:
+            tags = []
+        tags = tags if isinstance(tags, list) else []
+        joined = tag not in tags
+        if joined or not a(c, "acceptsMarketing"):   # the form says it subscribes, so joining again after unsubscribing counts
+            self.db.update_row(DB, "customers", a(c, "$id"), {"acceptsMarketing": True, "unsubscribedAt": None,
+                                                              "tags": json.dumps(tags + [tag] if joined else tags)})
+        return a(c, "$id"), joined
+
     def unsubscribe(self, site_id, customer_id):
         try:
             c = self.db.get_row(DB, "customers", customer_id)

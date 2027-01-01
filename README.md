@@ -82,6 +82,7 @@ Free-plan limits that shaped this: 2 functions, no cron (hourly interval instead
 - **Old Shopify URLs:** renamed products and posts are rows in **Content → URL redirects**. URL *shapes* (`/blogs/blog/…`, `/product/…`, `/category/…`, `/en-ca/…`, `/cdn/shop/…` images) are handled by `legacyTarget` and `shopifyFile` in `storefront/worker.js`.
 - **Images:** the engine asks for `/files/files/<id>/preview?width=400|800|1600`; the Worker makes each size once and keeps it in R2 under `resized/`.
 - **GA4 events:** `page_view` (sent after the final title is set), `view_item`, `add_to_cart`, `begin_checkout`, `purchase`, `generate_lead` and `free_download` (free products), `search`, `page_not_found` (with `missing_path` and `came_from`).
+- **Landing pages and waitlists:** a page whose content starts with `<div class="landing">` is shown full width with its own headline. Inside it, `<form data-waitlist="lunar-studio">` signs people up through the checkout function's `/waitlist` route: they become subscribers tagged `waitlist:lunar-studio` and get one confirmation email. Add new lists to `WAITLISTS` in `checkout/src/main.py`. To email only that list, pick the *Lunar Studio waitlist* audience in Campaigns.
 - **Deploy order:** the Worker first (`cd storefront && npx wrangler deploy`), then merge to `main`, which ships the engine.
 
 ## Going live

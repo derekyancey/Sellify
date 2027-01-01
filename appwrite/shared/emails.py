@@ -384,6 +384,17 @@ def personalize(body, site, recipient, unsubscribe_url):
     return body
 
 
+def send_waitlist(site, to, customer_id, product, base_url):
+    """Confirms a waitlist signup, with the same one-click unsubscribe as campaigns."""
+    intro = (f"We'll email you as soon as the {html.escape(product)} beta is ready to download. You don't need to do anything else.")
+    footer = "You're getting this because you joined the waitlist." + (' <a href="{{unsubscribe_url}}" style="color:#71717a">Unsubscribe</a> ·' if base_url else "")
+    body = _layout(site, f"You're on the {product} waitlist", intro, [], None, None, footer)
+    msg = marketing_message(site, f"You're on the {product} waitlist", body, {"email": to, "customerId": customer_id}, base_url or "")
+    msg["text"] = f"You're on the {product} waitlist\n\nWe'll email you as soon as the beta is ready to download." + (
+        "\n\nUnsubscribe: " + msg["headers"]["List-Unsubscribe"].strip("<>") if "headers" in msg else "")
+    return resend("POST", "/emails", msg, f"waitlist-{product}-{customer_id}")
+
+
 def marketing_message(site, subject, body, recipient, base_url, test=False):
     """One personalised marketing email with a signed one-click unsubscribe link (+ List-Unsubscribe header)."""
     from urllib.parse import quote

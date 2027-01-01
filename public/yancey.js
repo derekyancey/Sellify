@@ -222,6 +222,11 @@
     return call("/discount", { siteId: cfg.site, items: items || cart.items(), code: code });
   }
 
+  /** Join a product waitlist (subscribes the email). `website` is the form's hidden spam trap. */
+  function waitlist(list, email, website) {
+    return call("/waitlist", { siteId: cfg.site, list: list, email: email, website: website || undefined });
+  }
+
   // Restore a cart from a recovery-email link (?yancey_cart=<base64url JSON>).
   (function restoreCart() {
     try {
@@ -307,6 +312,6 @@
     },
   };
 
-  window.Yancey = { cart: cart, products: function () { return products(); }, product: product, collection: collection, discount: discount,
+  window.Yancey = { cart: cart, products: function () { return products(); }, product: product, collection: collection, discount: discount, waitlist: waitlist,
     route: route, urls: urls, redirect: redirect, account: account, page: page, blog: blog, article: article, checkout: checkout, handleReturn: handleReturn, config: function () { return call("/config", {}); }, settings: cfg };
 })();

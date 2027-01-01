@@ -152,6 +152,7 @@
 
   window.MBTrack = { send: send };
   window.addEventListener("yancey:checkout", function (e) { if (e.detail && e.detail.checkoutId) remind("mb_started", e.detail.checkoutId); });
+  window.addEventListener("mb:waitlist", function (e) { if (T) send("Lead", { items: [{ id: "waitlist-" + e.detail.list, name: "Waitlist: " + e.detail.list, price: 0, quantity: 1 }] }); });
   window.addEventListener("mb:order", function (e) { onOrder(e.detail); });
   window.addEventListener("mb:page", function (e) { last = e.detail || {}; onPage(e.detail); });
 

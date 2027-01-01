@@ -277,6 +277,24 @@
       vs.map(function (v, i) { return '<button type="button" class="variant' + (i === 0 ? " is-selected" : "") + '" data-variant="' + attr(v.id) + '">' + esc(v.title) + "</button>"; }).join("") + "</div></div>";
   }
 
+  /** <form data-waitlist="name">: an email field, a button and a .free-form__err line; the thank-you replaces the form. */
+  async function joinWaitlist(f) {
+    if (!window.Yancey || !Yancey.waitlist) return;
+    var b = f.querySelector("button"), err = f.querySelector(".free-form__err"), label = b.textContent;
+    b.disabled = true; b.textContent = "Joining…"; err.textContent = "";
+    try {
+      await Yancey.waitlist(f.dataset.waitlist, f.email.value.trim(), f.website && f.website.value);
+      window.dispatchEvent(new CustomEvent("mb:waitlist", { detail: { list: f.dataset.waitlist } }));
+      document.querySelectorAll('form[data-waitlist="' + f.dataset.waitlist + '"]').forEach(function (x) {
+        var done = document.createElement("p");
+        done.className = "waitlist-done"; done.textContent = "You’re on the list. We’ll email you when the beta is ready.";
+        if (x === f) { done.setAttribute("role", "status"); done.tabIndex = -1; }
+        x.replaceWith(done);
+        if (x === f) done.focus({ preventScroll: true });
+      });
+    } catch (x) { b.disabled = false; b.textContent = label; err.textContent = x.message; }
+  }
+
   /* ---------------- product cards ---------------- */
   function card(p) {
     var imgs = imagesOf(p);
@@ -532,6 +550,7 @@
     });
     document.addEventListener("submit", async function (e) {
       var f = e.target, id = f.dataset && f.dataset.free;
+      if (f.dataset && f.dataset.waitlist) { e.preventDefault(); return joinWaitlist(f); }
       if (!id) return;
       e.preventDefault();
       if (!window.Yancey) return;
@@ -883,7 +902,11 @@
       desc = ctx.collection.seoDescription;
     } else if (r.type === "page" || r.type === "policy") {
       var pg = hasStore() ? await Yancey.page(r.handle).catch(function () { return null; }) : null;
-      if (pg) { page(article(pg.title, pg.bodyHtml), pg.seoTitle || pg.title); desc = pg.seoDescription; }
+      if (pg) {
+        // A landing page (its content starts with class="landing") has its own headline and uses the full width.
+        page(/^\s*<div class="landing\b/.test(pg.bodyHtml || "") ? lighten(pg.bodyHtml) : article(pg.title, pg.bodyHtml), pg.seoTitle || pg.title);
+        desc = pg.seoDescription;
+      }
       else if (r.type === "policy") page(article(titleCase(r.handle), "<p>This policy is being updated. Please check back soon, or contact us.</p>"), titleCase(r.handle));
       else await notFound(path, ctx);
     } else if (r.type === "blog") {
