@@ -3,7 +3,10 @@
  * IDs come from /store.json -> "tracking" (set as Worker vars: META_PIXEL_ID, TIKTOK_PIXEL_ID, GA4_ID,
  * GOOGLE_ADS_ID, GOOGLE_ADS_PURCHASE_LABEL). With none set this does nothing and loads nothing.
  *
- * Events: PageView, ViewContent, AddToCart, InitiateCheckout, Purchase (once per order, de-duplicated).
+ * Events: PageView, ViewContent, AddToCart, InitiateCheckout, Purchase (once per order, de-duplicated), and for
+ * free downloads Lead (GA4: generate_lead) when the form is sent, FreeDownload (GA4: free_download) when it's delivered.
+ * GA4 also gets page_not_found (with the URL and where the visitor came from) and search.
+ * Page views are sent once the page has its final title, because GA4 reports group pages by title.
  * Also remembers the landing page's UTM / click ids (fbclid, ttclid, gclid) for the session.
  */
 (function () {
@@ -27,7 +30,7 @@
       window.gtag = function () { window.dataLayer.push(arguments); };
       window.gtag("js", new Date());
       load("https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(t.ga4 || t.ads));
-      if (t.ga4) window.gtag("config", t.ga4);
+      if (t.ga4) window.gtag("config", t.ga4, { send_page_view: false });   // onPage sends it
       if (t.ads) window.gtag("config", t.ads);
     });
   }
@@ -39,18 +42,22 @@
     var cur2 = d.currency || cur;
     safe(function () {
       if (T.meta && window.fbq) {
-        var m = { PageView: ["PageView"], ViewContent: ["ViewContent"], AddToCart: ["AddToCart"], InitiateCheckout: ["InitiateCheckout"], Purchase: ["Purchase"] }[ev];
+        var m = { PageView: ["PageView"], ViewContent: ["ViewContent"], AddToCart: ["AddToCart"], InitiateCheckout: ["InitiateCheckout"], Purchase: ["Purchase"], Lead: ["Lead"] }[ev];
         var p = ev === "PageView" ? undefined : { content_ids: ids, content_type: "product", value: value, currency: cur2, num_items: items.reduce(function (n, i) { return n + (i.quantity || 1); }, 0), contents: items.map(function (i) { return { id: String(i.id), quantity: i.quantity || 1, item_price: i.price }; }) };
-        if (d.eventId) window.fbq("track", m[0], p, { eventID: d.eventId }); else window.fbq("track", m[0], p);
+        if (!m) { /* not a Meta event */ }
+        else if (d.eventId) window.fbq("track", m[0], p, { eventID: d.eventId }); else window.fbq("track", m[0], p);
       }
       if (T.tiktok && window.ttq) {
-        var tm = { PageView: null, ViewContent: "ViewContent", AddToCart: "AddToCart", InitiateCheckout: "InitiateCheckout", Purchase: "CompletePayment" }[ev];
+        var tm = { PageView: null, ViewContent: "ViewContent", AddToCart: "AddToCart", InitiateCheckout: "InitiateCheckout", Purchase: "CompletePayment", Lead: "SubmitForm" }[ev];
         if (ev === "PageView") window.ttq.page();
-        else window.ttq.track(tm, { content_type: "product", contents: items.map(function (i) { return { content_id: String(i.id), content_name: i.name, quantity: i.quantity || 1, price: i.price }; }), value: value, currency: cur2 });
+        else if (tm) window.ttq.track(tm, { content_type: "product", contents: items.map(function (i) { return { content_id: String(i.id), content_name: i.name, quantity: i.quantity || 1, price: i.price }; }), value: value, currency: cur2 });
       }
       if ((T.ga4 || T.ads) && window.gtag) {
         var gi = items.map(function (i) { return { item_id: String(i.id), item_name: i.name, price: i.price, quantity: i.quantity || 1 }; });
-        if (ev === "ViewContent") window.gtag("event", "view_item", { currency: cur2, value: value, items: gi });
+        if (ev === "PageView") { if (T.ga4) window.gtag("event", "page_view", { send_to: T.ga4, page_title: document.title, page_location: location.href }); }
+        else if (ev === "Lead") window.gtag("event", "generate_lead", { currency: cur2, value: 0, items: gi });
+        else if (ev === "FreeDownload") window.gtag("event", "free_download", { transaction_id: d.orderId, items: gi });
+        else if (ev === "ViewContent") window.gtag("event", "view_item", { currency: cur2, value: value, items: gi });
         else if (ev === "AddToCart") window.gtag("event", "add_to_cart", { currency: cur2, value: value, items: gi });
         else if (ev === "InitiateCheckout") window.gtag("event", "begin_checkout", { currency: cur2, value: value, items: gi });
         else if (ev === "Purchase") {
@@ -92,7 +99,7 @@
       if (!snap) return;                                            // no checkout started in this browser
       var done = JSON.parse(localStorage.getItem("mb_purchased") || "[]");
       if (done.indexOf(snap.at) !== -1) return;                     // already reported
-      send("Purchase", { items: snap.items, value: snap.value, orderId: id === "success" ? "mb-" + snap.at : id, eventId: "p-" + snap.at });
+      send(snap.value > 0 ? "Purchase" : "FreeDownload", { items: snap.items, value: snap.value, orderId: id === "success" ? "mb-" + snap.at : id, eventId: "p-" + snap.at });
       done.push(snap.at); localStorage.setItem("mb_purchased", JSON.stringify(done.slice(-20)));
       sessionStorage.removeItem("mb_checkout");
     } catch (e) {}
@@ -102,15 +109,37 @@
     last = d || {};
     if (!T) return;                                                 // not configured (or not loaded yet: replayed after load)
     send("PageView");
+    if (d && T.ga4 && window.gtag) {
+      if (d.type === "missing") window.gtag("event", "page_not_found", { missing_path: location.pathname.slice(0, 100), came_from: (document.referrer || "direct").slice(0, 100) });
+      if (d.type === "search" && d.query) window.gtag("event", "search", { search_term: d.query });
+    }
     if (d && d.type === "product" && d.product) send("ViewContent", { items: [itemOf(d.product)], value: Number(d.product.price) || 0 });
     purchaseOnReturn();
   }
 
-  // Add to cart / checkout clicks (the theme uses data-add and data-checkout buttons).
+  /** Remember what is being bought, so the thank-you page can report it. */
+  function startCheckout(items) {
+    var snap = { at: Date.now(), items: items, value: sum(items) };
+    try { sessionStorage.setItem("mb_checkout", JSON.stringify(snap)); } catch (x) {}
+    return snap;
+  }
+  function onlyThis() { return [itemOf(last.product, last.ctx && last.ctx.variant)]; }
+
+  // The free download form skips the cart, like Buy now.
+  document.addEventListener("submit", function (e) {
+    if (!T || !last.product || !e.target.dataset || !e.target.dataset.free) return;
+    send("Lead", { items: startCheckout(onlyThis()).items });
+  }, true);
+
+  // Add to cart / Buy now / checkout clicks (the theme uses data-add, data-buynow and data-checkout buttons).
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-add],[data-checkout]");
+    var t = e.target.closest && e.target.closest("[data-add],[data-buynow],[data-checkout]");
     if (!t || !T) return;
-    if (t.dataset.add) {
+    if (t.dataset.buynow) {
+      if (!last.product) return;
+      var now = startCheckout(onlyThis());
+      send("InitiateCheckout", { items: now.items, value: now.value });
+    } else if (t.dataset.add) {
       var p = last.product, price = p ? Number(p.price) || 0 : 0;
       if (p) setTimeout(function () {   // after the theme has added it, so the chosen variant is final
         var v = last.ctx && last.ctx.variant;
@@ -118,8 +147,7 @@
       }, 0);
     } else if (t.dataset.checkout) {
       cartItems().then(function (items) {
-        var snap = { at: Date.now(), items: items, value: sum(items) };
-        try { sessionStorage.setItem("mb_checkout", JSON.stringify(snap)); } catch (x) {}
+        var snap = startCheckout(items);
         send("InitiateCheckout", { items: items, value: snap.value });
       });
     }

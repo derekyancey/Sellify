@@ -53,7 +53,7 @@
     return "/" + (p.indexOf(base) === 0 ? p.slice(base.length) : p).replace(/^\/+/, "");
   }
   async function getJSON(url) {
-    var res = await fetch(url, { cache: "no-cache" });
+    var res = await fetch(url, preview ? { cache: "no-cache" } : {});   // live: lets the browser use what the page preloaded
     if (!res.ok) throw new Error(res.status + " " + url);
     return res.json();
   }
@@ -71,6 +71,31 @@
       bag: '<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="m9.5 14 2 2 3.5-3.5"/>',
     }[name] || "";
     return '<svg class="i i-' + name + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + p + "</svg>";
+  }
+
+  /* ---------------- images ---------------- */
+  // Uploads are often several megabytes. On the store's own domain its Worker serves resized WebP copies (see worker.js);
+  // blog images still on Shopify's CDN resize with ?width=. Anything else is used as it is.
+  var WIDTHS = [400, 800, 1600];
+  function sized(src, w) {
+    var m = String(src || "").match(/^(\/files\/[\w-]+\/[\w-]+)\/view$/);
+    if (m) return m[1] + "/preview?width=" + w;
+    if (/^https:\/\/cdn\.shopify\.com\/[^?]+\.(png|jpe?g|webp)(\?|$)/i.test(src)) return src + (src.indexOf("?") < 0 ? "?" : "&") + "width=" + w;
+    return null;
+  }
+  /** src (and srcset) attributes for an image shown at `sizes`, a CSS sizes value. */
+  function pic(src, sizes) {
+    if (!sized(src, 800)) return 'src="' + attr(src) + '"';
+    return 'src="' + attr(sized(src, 800)) + '" srcset="' + WIDTHS.map(function (w) { return attr(sized(src, w)) + " " + w + "w"; }).join(", ") + '" sizes="' + sizes + '"';
+  }
+  var HALF = "(max-width: 989px) 100vw, 50vw", CARD = "(max-width: 989px) 50vw, 25vw";
+  /** Pages and posts: the same for images inside the merchant's own text. */
+  function lighten(html) {
+    return String(html || "").replace(/<img\b[^>]*>/gi, function (tag) {
+      var m = tag.match(/\ssrc=(["'])(.*?)\1/i), src = m && m[2].replace(/&amp;/g, "&");
+      if (!m || /\ssrcset=/i.test(tag) || !sized(src, 800)) return tag;
+      return tag.replace(m[0], " " + pic(src, "(max-width: 800px) 100vw, 800px") + (/\sloading=/i.test(tag) ? "" : ' loading="lazy"'));
+    });
   }
 
   /* ---------------- data ---------------- */
@@ -146,8 +171,8 @@
   function bgMedia(bg) {
     if (!bg) return "";
     var m = bg.video
-      ? '<video class="bg-media" src="' + attr(bg.video) + '" poster="' + attr(bg.poster || "") + '" autoplay muted loop playsinline></video>'
-      : '<img class="bg-media" src="' + attr(bg.image) + '" alt="" loading="lazy">';
+      ? '<video class="bg-media" src="' + attr(bg.video) + '" poster="' + attr(bg.poster || "") + '" data-autoplay preload="none" muted loop playsinline></video>'
+      : '<img class="bg-media" ' + pic(bg.image, "100vw") + ' alt="" loading="lazy">';
     return m + (bg.overlay ? overlay(bg.overlay) : "");
   }
   function overlay(o) {
@@ -181,7 +206,7 @@
         return '<div class="t t-' + (n.cls || "h1") + '"' + styleOf(n.style) + "><h1>" + esc(p ? p.title : "") + "</h1></div>";
       }
       case "description":
-        return '<div class="t t-rte product-description"' + styleOf(n.style) + ">" + linkify((ctx.product && ctx.product.description) || "") + "</div>";
+        return '<div class="t t-rte product-description"' + styleOf(n.style) + ">" + linkify(lighten(ctx.product && ctx.product.description)) + "</div>";
       case "price":
         return '<div class="price-block"' + styleOf(n.style) + ' data-price>' + priceHTML(ctx.product, ctx.variant) + "</div>";
       case "buy":
@@ -195,12 +220,12 @@
         var src = n.image, alt = n.alt || "";
         if (n.dynamic === "featured" && ctx.product) { var f = imagesOf(ctx.product)[0]; if (f) { src = f.src; alt = f.alt || ctx.product.title; } }
         if (!src) { if (!editing) return ""; src = BLANK; }
-        var img = '<img src="' + attr(src) + '" alt="' + attr(alt) + '" loading="lazy">';
-        return (n.href ? '<a class="media-block' + sizeClass(n) + '" href="' + attr(href(n.href)) + '"' : '<div class="media-block' + sizeClass(n) + '"') + styleOf(n.style) + ">" + img + (n.href ? "</a>" : "</div>");
+        var img = '<img ' + pic(src, HALF) + ' alt="' + attr(alt) + '" loading="lazy">', mcls = "media-block" + (n.dynamic === "featured" && ctx.product ? " media-block--featured" : "") + sizeClass(n);
+        return (n.href ? '<a class="' + mcls + '" href="' + attr(href(n.href)) + '"' : '<div class="' + mcls + '"') + styleOf(n.style) + ">" + img + (n.href ? "</a>" : "</div>");
       }
       case "video":
         if (!n.video) return editing ? '<div class="media-block' + sizeClass(n) + '"' + styleOf(n.style) + '><img src="' + BLANK + '" alt=""></div>' : "";
-        return '<div class="media-block' + sizeClass(n) + '"' + styleOf(n.style) + '><video src="' + attr(n.video) + '" poster="' + attr(n.poster || "") + '" autoplay muted loop playsinline></video></div>';
+        return '<div class="media-block' + sizeClass(n) + '"' + styleOf(n.style) + '><video src="' + attr(n.video) + '" poster="' + attr(n.poster || "") + '" data-autoplay preload="none" muted loop playsinline></video></div>';
       case "icon":
         if (!n.src && !editing) return "";
         return '<div class="icon-block"><img src="' + attr(n.src || BLANK) + '" alt="" loading="lazy"' + styleOf(n.style) + "></div>";
@@ -230,12 +255,18 @@
     if (!p) return "";
     var price = v ? v.price : p.price, cmp = v ? (v.compareAtPrice != null ? v.compareAtPrice : p.compareAtPrice) : p.compareAtPrice;
     var sale = cmp && cmp > price;
-    return '<span class="price">' + money(price) + "</span>" + (sale ? ' <s class="compare-at">' + money(cmp) + "</s>" : "");
+    return '<span class="price">' + (Number(price) === 0 ? "Free" : money(price)) + "</span>" + (sale ? ' <s class="compare-at">' + money(cmp) + "</s>" : "");
   }
   function buyBlock(ctx) {
     var p = ctx.product;
     if (!p) return "";
     var picker = ctx.pickerShown ? "" : variantPicker(p);
+    // Free downloads: no cart and no payment, just the email to send it to.
+    if (Number(p.price) === 0 && !(p.variants || []).some(function (v) { return Number(v.price) > 0; })) {
+      return picker + '<form class="free-form" data-free="' + attr(p.$id) + '"><label for="free-email">Where should we send your free download?</label>' +
+        '<div class="free-form__row"><input id="free-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com">' +
+        '<button type="submit" class="btn btn--primary">Get free download</button></div><p class="free-form__err" role="alert"></p></form>';
+    }
     return picker + '<div class="buy-buttons"><button type="button" class="btn btn--primary btn--atc" data-add="' + attr(p.$id) + '">' + icon("cart") + "<span>Add to cart</span></button>" + '<button type="button" class="btn btn--secondary btn--buynow" data-buynow="' + attr(p.$id) + '">Buy now</button></div>';
   }
 
@@ -250,7 +281,7 @@
   function card(p) {
     var imgs = imagesOf(p);
     return '<div class="card"><a class="card__media" href="' + attr(href("/products/" + (p.handle || p.$id))) + '">' +
-      (imgs[0] ? '<img src="' + attr(imgs[0].src) + '" alt="' + attr(imgs[0].alt || p.title) + '" loading="lazy">' : '<div class="card__placeholder"></div>') +
+      (imgs[0] ? '<img ' + pic(imgs[0].src, CARD) + ' alt="' + attr(imgs[0].alt || p.title) + '" loading="lazy">' : '<div class="card__placeholder"></div>') +
       (onSale(p) ? '<span class="badge">Sale</span>' : "") + "</a>" +
       '<a class="card__title" href="' + attr(href("/products/" + (p.handle || p.$id))) + '">' + esc(p.title) + "</a>" +
       '<div class="card__price">' + priceHTML(p) + "</div></div>";
@@ -270,8 +301,8 @@
         var media = (s.media || []).map(function (m) {
           var vis = m.desktop && !m.mobile ? " only-desktop" : m.mobile && !m.desktop ? " only-mobile" : "";
           return '<div class="hero__media' + vis + '">' + (m.video
-            ? '<video src="' + attr(m.video) + '" poster="' + attr(m.poster || "") + '" autoplay muted loop playsinline></video>'
-            : '<img src="' + attr(m.image || BLANK) + '" alt="' + attr(m.alt || "") + '"' + (ctx.first ? "" : ' loading="lazy"') + ">") + "</div>";
+            ? '<video src="' + attr(m.video) + '" poster="' + attr(m.poster || "") + '" data-autoplay preload="none" muted loop playsinline></video>'
+            : '<img ' + pic(m.image || BLANK, "100vw") + ' alt="' + attr(m.alt || "") + '"' + (ctx.first ? "" : ' loading="lazy"') + ">") + "</div>";
         }).join("");
         ctx.first = false;
         return open + (s.href ? '<a class="hero__link" href="' + attr(href(s.href)) + '" aria-label="Open"></a>' : "") + '<div class="hero__media-grid">' + media + overlay(s.overlay) + '</div><div class="hero__content page-width"' + styleOf(s.style) + ">" + block(s.content, ctx) + "</div></section>";
@@ -289,7 +320,7 @@
       }
       case "collection-list":
         return open + '<div class="page-width"><div class="collections collections--' + s.variant + '">' + s.items.map(function (c) {
-          return '<a class="collection-card"' + mark(c) + styleOf(s.cardStyle) + ' href="' + attr(href(c.href)) + '">' + (c.image ? '<img src="' + attr(c.image) + '" alt="' + attr(c.title) + '" loading="lazy">' : "") +
+          return '<a class="collection-card"' + mark(c) + styleOf(s.cardStyle) + ' href="' + attr(href(c.href)) + '">' + (c.image ? '<img ' + pic(c.image, CARD) + ' alt="' + attr(c.title) + '" loading="lazy">' : "") +
             (c.showTitle !== false && !c.image ? "<span>" + esc(c.title) + "</span>" : '<span class="visually-hidden">' + esc(c.title) + "</span>") + "</a>";
         }).join("") + "</div></div></section>";
       case "layered-slideshow":
@@ -306,7 +337,7 @@
         }
         return open + '<div class="page-width">' + (s.header ? block(s.header, ctx) : "") + '<div class="posts">' + posts.map(function (p) {
           var link = href(p.href);
-          return '<a class="post"' + mark(p) + ' href="' + attr(link) + '">' + (p.image ? '<img src="' + attr(p.image) + '" alt="" loading="lazy">' : "") + "<h3>" + esc(p.title) + '</h3><p class="post__meta">' + esc((p.meta || []).join(" | ")) + "</p></a>";
+          return '<a class="post"' + mark(p) + ' href="' + attr(link) + '">' + (p.image ? '<img ' + pic(p.image, CARD) + ' alt="" loading="lazy">' : "") + "<h3>" + esc(p.title) + '</h3><p class="post__meta">' + esc((p.meta || []).join(" | ")) + "</p></a>";
         }).join("") + "</div></div></section>";
       case "main-product":
         return open + mainProduct(s, ctx) + "</section>";
@@ -336,11 +367,11 @@
     var gallery;
     if (g.layout === "carousel") {
       gallery = '<div class="gallery gallery--carousel" data-gallery><div class="gallery__stage">' +
-        imgs.map(function (im, i) { return '<div class="gallery__slide' + (i === 0 ? " is-active" : "") + '"><img src="' + attr(im.src) + '" alt="' + attr(im.alt || p.title) + '"' + (i ? ' loading="lazy"' : "") + "></div>"; }).join("") +
+        imgs.map(function (im, i) { return '<div class="gallery__slide' + (i === 0 ? " is-active" : "") + '"><img ' + pic(im.src, HALF) + ' alt="' + attr(im.alt || p.title) + '"' + (i ? ' loading="lazy"' : "") + "></div>"; }).join("") +
         (imgs.length > 1 ? '<button type="button" class="gallery__arrow gallery__arrow--prev" data-dir="-1" aria-label="Previous image">' + icon("prev") + '</button><button type="button" class="gallery__arrow gallery__arrow--next" data-dir="1" aria-label="Next image">' + icon("next") + "</button>" : "") + "</div>" +
-        (g.thumbnails && imgs.length > 1 ? '<div class="gallery__thumbs">' + imgs.map(function (im, i) { return '<button type="button" class="' + (i === 0 ? "is-active" : "") + '" data-i="' + i + '"><img src="' + attr(im.src) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>" : "") + "</div>";
+        (g.thumbnails && imgs.length > 1 ? '<div class="gallery__thumbs">' + imgs.map(function (im, i) { return '<button type="button" class="' + (i === 0 ? "is-active" : "") + '" data-i="' + i + '"><img src="' + attr(sized(im.src, 400) || im.src) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>" : "") + "</div>";
     } else {
-      gallery = '<div class="gallery gallery--grid" style="--cols:' + (g.columns || 2) + '">' + imgs.map(function (im, i) { return '<div class="gallery__cell"><img src="' + attr(im.src) + '" alt="' + attr(im.alt || p.title) + '"' + (i ? ' loading="lazy"' : "") + "></div>"; }).join("") + "</div>";
+      gallery = '<div class="gallery gallery--grid" style="--cols:' + (g.columns || 2) + '">' + imgs.map(function (im, i) { return '<div class="gallery__cell"><img ' + pic(im.src, "(max-width: 749px) 86vw, 25vw") + ' alt="' + attr(im.alt || p.title) + '"' + (i ? ' loading="lazy"' : "") + "></div>"; }).join("") + "</div>";
     }
     return '<div class="page-width product product--media-' + (s.mediaPosition || "left") + " product--" + (s.split || "half") + '" data-product="' + attr(p.$id) + '">' +
       '<div class="product__media"' + styleOf(g.style) + ">" + gallery + '</div><div class="product__details">' + block(s.details, ctx) + "</div></div>";
@@ -412,7 +443,7 @@
       var v = (p.variants || []).find(function (x) { return x.id === it.variantId; });
       var price = v ? v.price : p.price; total += price * it.quantity;
       var img = imagesOf(p)[0];
-      return '<div class="cart-line">' + (img ? '<img src="' + attr(img.src) + '" alt="">' : "<span></span>") + '<div><div class="cart-line__title">' + esc(p.title) + "</div>" + (v && v.title !== "Default Title" ? '<div class="cart-line__variant">' + esc(v.title) + "</div>" : "") +
+      return '<div class="cart-line">' + (img ? '<img src="' + attr(sized(img.src, 400) || img.src) + '" alt="">' : "<span></span>") + '<div><div class="cart-line__title">' + esc(p.title) + "</div>" + (v && v.title !== "Default Title" ? '<div class="cart-line__variant">' + esc(v.title) + "</div>" : "") +
         '<div class="cart-line__qty"><button type="button" data-qty="' + attr(it.productId) + '" data-v="' + attr(it.variantId || "") + '" data-n="' + (it.quantity - 1) + '">−</button><span>' + it.quantity + '</span><button type="button" data-qty="' + attr(it.productId) + '" data-v="' + attr(it.variantId || "") + '" data-n="' + (it.quantity + 1) + '">+</button></div></div><div>' + money(price * it.quantity) + "</div></div>";
     }).join("");
     body.innerHTML = rows + '<div class="cart-total"><span>Estimated total</span><strong>' + money(total) + '</strong></div><input class="cart-discount" placeholder="Discount code" data-discount><button type="button" class="btn btn--primary btn--block" data-checkout="stripe">Check out</button><button type="button" class="btn btn--secondary btn--block" data-checkout="paypal" style="display:none">PayPal</button><p class="cart-error" data-cart-error></p>';
@@ -499,6 +530,16 @@
         if (h.charAt(0) === "/" && h.indexOf("?page=") < 0 && !/\/themes\//.test(h)) { e.preventDefault(); location.href = href(h); }
       }
     });
+    document.addEventListener("submit", async function (e) {
+      var f = e.target, id = f.dataset && f.dataset.free;
+      if (!id) return;
+      e.preventDefault();
+      if (!window.Yancey) return;
+      var b = f.querySelector("button"), err = f.querySelector(".free-form__err"), v = state.ctx.variant || (state.ctx.product.variants || [])[0];
+      b.disabled = true; b.textContent = "Sending…"; err.textContent = "";
+      try { await Yancey.checkout("stripe", { items: [{ productId: id, quantity: 1, variantId: (v && v.id) || undefined }], email: f.email.value.trim() }); }
+      catch (x) { b.disabled = false; b.textContent = "Get free download"; err.textContent = x.message; }
+    });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") openDrawer(null); });
     window.addEventListener("yancey:cart", function () { renderCart(); });
 
@@ -557,10 +598,10 @@
       var span = j.firstChild, fit = function () { span.style.fontSize = "100px"; span.style.fontSize = Math.max(24, (100 * j.clientWidth) / Math.max(1, span.scrollWidth)) + "px"; };
       fit(); addEventListener("resize", fit);
     });
-    // autoplay hero videos only when visible
+    // Videos load and play only once they're on screen; until then (and where autoplay is off) the poster shows.
     if ("IntersectionObserver" in window) {
-      var io = videoWatch = videoWatch || new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) en.target.play && en.target.play().catch(function () {}); else en.target.pause && en.target.pause(); }); });
-      root.querySelectorAll("video[autoplay]").forEach(function (v) { io.observe(v); });
+      var io = videoWatch = videoWatch || new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) en.target.play && en.target.play().catch(function () {}); else en.target.pause && en.target.pause(); }); }, { rootMargin: "150px" });
+      root.querySelectorAll("video[data-autoplay]").forEach(function (v) { io.observe(v); });
     }
   }
 
@@ -582,8 +623,9 @@
   }
   async function notFound(path, ctx) {
     if (await followRedirect(path)) return;
-    ctx.missing = '<h1 class="collection__title">Page not found</h1><p>The page you were looking for does not exist. <a href="' + attr(href("/collections/all")) + '">Continue shopping</a></p>';
-    document.title = "404 Not Found – " + state.theme.name;
+    var top = (await allProducts()).filter(function (p) { return p.price > 0; }).slice(0, 8);
+    ctx.missing = '<h1 class="collection__title">Page not found</h1><p>That page has moved or no longer exists. Try one of these, or <a href="' + attr(href("/collections/all")) + '">see everything</a>.</p>' +
+      (top.length ? '<div class="missing__products">' + cardRow(top, false) + "</div>" : "");
     var robots = document.createElement("meta"); robots.name = "robots"; robots.content = "noindex"; document.head.appendChild(robots);
   }
   function setMeta(name, content) {
@@ -596,12 +638,12 @@
   function article(title, body, a) {
     var meta = a ? [a.author, a.publishedAt && fmtDate(a.publishedAt)].filter(Boolean).join(" | ") : "";
     return '<div class="page-width page-narrow"><h1 class="collection__title">' + esc(title) + "</h1>" + (meta ? '<p class="post__meta">' + esc(meta) + "</p>" : "") +
-      (a && a.imageUrl ? '<img class="article__image" src="' + attr(a.imageUrl) + '" alt="">' : "") + '<div class="t t-rte">' + (body || "") + "</div>" +
+      (a && a.imageUrl ? '<img class="article__image" ' + pic(a.imageUrl, "(max-width: 800px) 100vw, 800px") + ' alt="">' : "") + '<div class="t t-rte">' + lighten(body) + "</div>" +
       (a ? '<p><a href="' + attr(href("/blogs/" + a.blogHandle)) + '">← Back to ' + esc(a.blogTitle || titleCase(a.blogHandle)) + "</a></p>" : "") + "</div>";
   }
   function blogList(b, tag) {
     return '<div class="page-width"><h1 class="collection__title">' + esc(b.title) + (tag ? " – " + esc(titleCase(tag)) : "") + '</h1><div class="posts">' + b.articles.map(function (a) {
-      return '<a class="post" href="' + attr(href("/blogs/" + a.blogHandle + "/" + a.handle)) + '">' + (a.imageUrl ? '<img src="' + attr(a.imageUrl) + '" alt="" loading="lazy">' : "") +
+      return '<a class="post" href="' + attr(href("/blogs/" + a.blogHandle + "/" + a.handle)) + '">' + (a.imageUrl ? '<img ' + pic(a.imageUrl, CARD) + ' alt="" loading="lazy">' : "") +
         "<h3>" + esc(a.title) + '</h3><p class="post__meta">' + esc([a.author, a.publishedAt && fmtDate(a.publishedAt)].filter(Boolean).join(" | ")) + "</p></a>";
     }).join("") + "</div></div>";
   }
@@ -842,6 +884,10 @@
       await notFound(path, ctx);
     }
     if (state.redirecting) return null;
+    // Analytics groups pages by title, so a missing page must never carry the homepage's.
+    if (ctx.missing) return { type: "missing", tpl: { sections: [] }, title: "404 Not Found – " + theme.name, desc: null };
+    // The Worker already wrote this page's title into the HTML: keep it, so tabs, search results and analytics agree.
+    if (!preview && root.dataset.serverTitle !== undefined) title = document.title;
     return { type: r.type, tpl: tpl || { sections: [] }, title: title, desc: desc };
   }
   function isTransparent(tpl) {
@@ -882,7 +928,7 @@
     wire();
     enhance(document);
     renderCart();
-    window.__mbPage = { type: page.type, product: ctx.product, ctx: ctx };
+    window.__mbPage = { type: page.type, product: ctx.product, ctx: ctx, query: page.type === "search" ? params.get("q") : null };
     window.dispatchEvent(new CustomEvent("mb:page", { detail: window.__mbPage }));
     if (page.type === "cart") openDrawer("cart");
     if (ctx.account) accountPage(document.querySelector("[data-account]"));

@@ -76,6 +76,14 @@ Store emails (receipts, campaigns) are sent from each store's own domain, never 
 
 Free-plan limits that shaped this: 2 functions, no cron (hourly interval instead), and 3 web platforms.
 
+### MoonBear storefront: search engines, old URLs and analytics
+
+- **Sitemap:** the Worker builds `https://moonbear.shop/sitemap.xml` from the catalog; `robots.txt` points to it. Submit it once in Search Console.
+- **Old Shopify URLs:** renamed products and posts are rows in **Content → URL redirects**. URL *shapes* (`/blogs/blog/…`, `/product/…`, `/category/…`, `/en-ca/…`, `/cdn/shop/…` images) are handled by `legacyTarget` and `shopifyFile` in `storefront/worker.js`.
+- **Images:** the engine asks for `/files/files/<id>/preview?width=400|800|1600`; the Worker makes each size once and keeps it in R2 under `resized/`.
+- **GA4 events:** `page_view` (sent after the final title is set), `view_item`, `add_to_cart`, `begin_checkout`, `purchase`, `generate_lead` and `free_download` (free products), `search`, `page_not_found` (with `missing_path` and `came_from`).
+- **Deploy order:** the Worker first (`cd storefront && npx wrangler deploy`), then merge to `main`, which ships the engine.
+
 ## Going live
 
 ### 1. Appwrite (database + login)

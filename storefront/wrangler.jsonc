@@ -19,6 +19,8 @@
     "ASSET_ORIGIN": "https://realniggafoods.com",
     "ASSET_TTL": "300",
     "FILES_BUCKET": "files",
+    // Where the old Shopify store's blog images still are. Remove once they're copied into Files.
+    "SHOPIFY_FILES": "https://cdn.shopify.com/s/files/1/0845/0490/3923",
     // Ad tracking: paste your IDs, then redeploy. Empty means that platform is off.
     "META_PIXEL_ID": "1200103610445216",
     "TIKTOK_PIXEL_ID": "",
