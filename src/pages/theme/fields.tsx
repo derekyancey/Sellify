@@ -56,7 +56,7 @@ export function ColorRow({ label, value, onChange, none, noneLabel = "Theme colo
     <div className="text-sm">
       <div className="flex items-center gap-2"><span className="flex-1 text-zinc-600">{label}</span>
         {none !== undefined && c && <button type="button" className="text-xs text-zinc-500 underline" onClick={() => onChange(none)}>Reset</button>}
-        <input type="color" aria-label={label} value={c?.hex ?? "#808080"} onChange={e => onChange(writeColor(e.target.value, alpha ? c?.alpha ?? 1 : 1))} className={cx("size-8 cursor-pointer rounded-lg border border-zinc-300 bg-white p-0.5", !c && "opacity-40")} />
+        <input type="color" aria-label={label} value={c?.hex ?? "#808080"} onChange={e => onChange(writeColor(e.target.value, alpha ? c?.alpha ?? 1 : 1))} className={cx("size-8 shrink-0 cursor-pointer rounded-lg border border-zinc-300 bg-white p-0.5", !c && "opacity-40")} />
         <Input value={draft} placeholder={clear ? "None" : noneLabel} aria-label={`${label} code`} className="w-28 !py-1.5 !text-xs" onChange={e => { setDraft(e.target.value); const h = readColor(e.target.value); if (h) onChange(writeColor(h.hex, alpha ? c?.alpha ?? 1 : 1)); }} />
       </div>
       {alpha && c && <input type="range" aria-label={`${label} strength`} min={0} max={100} value={Math.round(c.alpha * 100)} onChange={e => onChange(writeColor(c.hex, Number(e.target.value) / 100))} className="mt-1 w-full accent-zinc-900" />}

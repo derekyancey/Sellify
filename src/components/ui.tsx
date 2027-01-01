@@ -115,7 +115,7 @@ export function Modal({ title, open, onClose, children, footer, wide, full }: { 
           <button onClick={onClose} className="rounded p-1 text-zinc-500 hover:bg-zinc-100" aria-label="Close"><X className="size-4" /></button>
         </div>
         <div className="space-y-4 p-5">{children}</div>
-        {footer && <div className={cx("flex justify-end gap-2 border-t border-zinc-100 px-5 py-4", full && "sticky bottom-0 rounded-b-2xl bg-white")}>{footer}</div>}
+        {footer && <div className={cx("flex justify-end gap-2 border-t border-zinc-100 px-5 py-4", full && "sticky -bottom-2 rounded-b-2xl bg-white sm:-bottom-6")}>{footer}</div>}
       </div>
     </div>
   );

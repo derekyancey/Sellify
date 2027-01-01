@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown, Code, Columns2, Film, Image as ImageIcon, Italic, Link as LinkIcon, List, ListOrdered,
-  MessageSquareQuote, Minus, MousePointerClick, Plus, Redo2, RemoveFormatting, Strikethrough, Table as TableIcon, Trash2, Underline, Undo2, ListCollapse,
+  MessageSquareQuote, Minus, MousePointerClick, Plus, Redo2, RemoveFormatting, Table as TableIcon, Trash2, Underline, Undo2, ListCollapse,
 } from "lucide-react";
 import { uploadFile } from "../lib/files";
 import { MediaPicker, type MediaKind } from "./MediaPicker";
@@ -82,8 +82,8 @@ const toSpot = (body: HTMLElement, spot: Spot) => {
 };
 
 const BLOCKS = [["p", "Paragraph"], ["h2", "Large heading"], ["h3", "Medium heading"], ["h4", "Small heading"], ["blockquote", "Quote"]] as const;
-interface Active { block: string; bold: boolean; italic: boolean; underline: boolean; strike: boolean; ul: boolean; ol: boolean; align: string; link: boolean; cell: boolean }
-const IDLE: Active = { block: "p", bold: false, italic: false, underline: false, strike: false, ul: false, ol: false, align: "left", link: false, cell: false };
+interface Active { block: string; bold: boolean; italic: boolean; underline: boolean; ul: boolean; ol: boolean; align: string; link: boolean; cell: boolean }
+const IDLE: Active = { block: "p", bold: false, italic: false, underline: false, ul: false, ol: false, align: "left", link: false, cell: false };
 
 export default function RichTextEditor({ value, onChange, siteId, label, placeholder = "Write here…", minHeight = 220, maxHeight = 560, compact }: {
   value: string; onChange(html: string): void; siteId: string; label: string; placeholder?: string; minHeight?: number; maxHeight?: number; compact?: boolean;
@@ -160,7 +160,7 @@ export default function RichTextEditor({ value, onChange, siteId, label, placeho
     const n = sel.anchorNode!, el = (n.nodeType === 1 ? n : n.parentElement) as HTMLElement;
     const on = (c: string) => { try { return d.queryCommandState(c); } catch { return false; } };
     const block = el.closest("p,h1,h2,h3,h4,h5,h6,blockquote")?.tagName.toLowerCase() ?? "p";
-    setActive({ block: block === "h1" ? "h2" : /h[56]/.test(block) ? "h4" : el.closest("blockquote") ? "blockquote" : block, bold: on("bold"), italic: on("italic"), underline: on("underline"), strike: on("strikeThrough"),
+    setActive({ block: block === "h1" ? "h2" : /h[56]/.test(block) ? "h4" : el.closest("blockquote") ? "blockquote" : block, bold: on("bold"), italic: on("italic"), underline: on("underline"),
       ul: on("insertUnorderedList"), ol: on("insertOrderedList"), align: on("justifyCenter") ? "center" : on("justifyRight") ? "right" : "left", link: !!el.closest("a"), cell: !!el.closest("td,th") });
   }, []);
 
@@ -192,6 +192,7 @@ export default function RichTextEditor({ value, onChange, siteId, label, placeho
     });
     d.addEventListener("keydown", e => {
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), chosen = b.querySelector<HTMLElement>("[data-rte-on]");
+      if (k === "escape") setMenu(false);
       if (mod && k === "z") { e.preventDefault(); travel(e.shiftKey ? 1 : -1); return; }
       if (mod && k === "y") { e.preventDefault(); travel(1); return; }
       if (mod && k === "k") { e.preventDefault(); openLink(); return; }
@@ -205,7 +206,7 @@ export default function RichTextEditor({ value, onChange, siteId, label, placeho
     b.addEventListener("paste", e => {
       const cd = e.clipboardData; if (!cd) return;
       const html = cd.getData("text/html"), imgs = Array.from(cd.files).filter(f => f.type.startsWith("image/"));
-      if (html) { e.preventDefault(); d.execCommand("insertHTML", false, cleanPaste(html)); }
+      if (html) { e.preventDefault(); d.execCommand("insertHTML", false, cleanPaste(html)); b.querySelectorAll('span[style="font-weight: normal;"]').forEach(x => x.replaceWith(...x.childNodes)); emit(); }
       else if (imgs.length) { e.preventDefault(); upload(imgs); }
     });
     b.addEventListener("dragover", e => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
@@ -224,9 +225,25 @@ export default function RichTextEditor({ value, onChange, siteId, label, placeho
     else if (!s?.rangeCount || !b.contains(s.anchorNode)) toSpot(b, { path: [Math.max(0, b.childNodes.length - 1)], offset: 9999 });
     return d;
   };
-  const run = (cmd: string, arg?: string, css = false) => { const d = focus(); if (!d) return; d.execCommand("styleWithCSS", false, String(css)); d.execCommand(cmd, false, arg); emit(); look(); };
+  const run = (cmd: string, arg?: string, css = false) => { const d = focus(); if (!d) return; clearTimeout(timer.current); snap();   // each button press is its own undo step
+     d.execCommand("styleWithCSS", false, String(css)); d.execCommand(cmd, false, arg); if (/List$/.test(cmd)) tidyLists(d); emit(); snap(); look(); };
+  /** Browsers put a new list inside the paragraph it came from, which isn't valid HTML: take it out. */
+  const tidyLists = (d: Document) => {
+    const sel = d.getSelection(), from = sel && [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset] as const;
+    const bad = Array.from(d.body.querySelectorAll("p > ul, p > ol")).map(l => l.parentElement!);
+    const loose = Array.from(d.body.childNodes).filter(n => n.nodeType === 3 ? n.nodeValue?.trim() : /^(A|B|BR|EM|FONT|I|S|SPAN|STRONG|U)$/.test(n.nodeName));
+    if (!bad.length && !loose.length) return;
+    new Set(bad).forEach(p => p.replaceWith(...Array.from(p.childNodes).filter(n => !(n.nodeName === "BR" || (n.nodeType === 3 && !n.nodeValue?.trim())))));
+    for (const n of loose) {   // leaving a list can drop its text straight onto the page: give it a paragraph
+      if (n.previousSibling && (n.previousSibling as HTMLElement).dataset?.rteWrap) n.previousSibling.appendChild(n);
+      else { const w = d.createElement("p"); w.dataset.rteWrap = "1"; n.parentNode!.insertBefore(w, n); w.appendChild(n); }
+    }
+    d.querySelectorAll("[data-rte-wrap]").forEach(x => x.removeAttribute("data-rte-wrap"));
+    if (from?.[0] && from[2]) sel!.setBaseAndExtent(from[0], from[1], from[2], from[3]);
+  };
   function insertBlock(html: string) {
     const d = focus(), b = body(); if (!d || !b) return;
+    clearTimeout(timer.current); snap();
     let n: Node | null = d.getSelection()?.anchorNode ?? null;
     // Stay inside a column, box or answer; otherwise go after the current top-level block.
     const home = ((n?.nodeType === 1 ? n as Element : n?.parentElement)?.closest(".rte-cols > div, .rte-note, td, th") as HTMLElement | null) ?? b;
@@ -286,13 +303,13 @@ export default function RichTextEditor({ value, onChange, siteId, label, placeho
 
   return (
     <div className="rounded-xl border border-zinc-200 bg-white focus-within:border-zinc-900">
-      <div role="toolbar" aria-label={`${label} formatting`} className="flex flex-wrap items-center gap-0.5 rounded-t-xl border-b border-zinc-200 bg-zinc-50 p-1">
+      <div role="toolbar" aria-label={`${label} formatting`} className="relative flex flex-wrap items-center gap-0.5 rounded-t-xl border-b border-zinc-200 bg-zinc-50 p-1">
         <select value={active.block} disabled={code} onChange={e => run("formatBlock", `<${e.target.value}>`)} aria-label="Paragraph style" className="h-8 rounded-md bg-transparent px-1.5 text-sm hover:bg-zinc-200">
           {BLOCKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         {sep}
         {tool("Bold", <Bold />, () => run("bold"), active.bold)}{tool("Italic", <Italic />, () => run("italic"), active.italic)}{tool("Underline", <Underline />, () => run("underline"), active.underline)}
-        {!compact && tool("Strikethrough", <Strikethrough />, () => run("strikeThrough"), active.strike)}
+        
         <label title="Text color" className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-zinc-200"><span className="text-sm font-semibold leading-none">A<span className="mt-0.5 block h-1 rounded-sm" style={{ background: color }} /></span>
           <input type="color" aria-label="Text color" disabled={code} value={color} onChange={e => { setColor(e.target.value); run("foreColor", e.target.value, true); }} className="sr-only" /></label>
         {tool("Link (Ctrl+K)", <LinkIcon />, openLink, active.link)}
@@ -302,10 +319,10 @@ export default function RichTextEditor({ value, onChange, siteId, label, placeho
         {tool("Bulleted list", <List />, () => run("insertUnorderedList"), active.ul)}{tool("Numbered list", <ListOrdered />, () => run("insertOrderedList"), active.ol)}
         {sep}
         {tool("Clear formatting", <RemoveFormatting />, () => { run("removeFormat"); })}{tool("Undo", <Undo2 />, () => travel(-1))}{tool("Redo", <Redo2 />, () => travel(1))}
-        <div className="relative">
+        <div onKeyDown={e => { if (menu && e.key === "Escape") { e.stopPropagation(); setMenu(false); } }}>
           <button type="button" disabled={code} aria-haspopup="menu" aria-expanded={menu} onMouseDown={e => e.preventDefault()} onClick={() => setMenu(m => !m)} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm font-medium hover:bg-zinc-200 disabled:opacity-40"><Plus className="size-4" />Insert<ChevronDown className="size-3.5" /></button>
           {menu && <><div className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
-            <div role="menu" className={cx("absolute z-40 mt-1 grid max-h-[60vh] w-64 gap-0.5 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl", compact ? "right-0" : "left-0 sm:w-[30rem] sm:grid-cols-2")}>
+            <div role="menu" className={cx("absolute right-1 top-full z-40 mt-1 grid max-h-[60vh] w-64 max-w-[calc(100%-0.5rem)] gap-0.5 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl", !compact && "sm:w-[30rem] sm:grid-cols-2")}>
               {item(<ImageIcon />, "Image", "Upload or pick from Files", () => setPick("image"))}
               {item(<Film />, "Video", "YouTube, Vimeo or a link", () => setForm({ kind: "video", url: "", text: "", tab: false }))}
               {item(<Film />, "Uploaded video", "MP4 from your Files", () => setPick("video"))}
@@ -317,7 +334,7 @@ export default function RichTextEditor({ value, onChange, siteId, label, placeho
               {item(<Minus />, "Divider", "A line between parts", () => insertBlock("<hr>"))}
             </div></>}
         </div>
-        <button type="button" onClick={() => { if (code) { setCode(false); } else { setObject(null); setForm(null); setCode(true); } }} aria-pressed={code} title="For code you've been given to paste in" className={cx("ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs", code ? "bg-zinc-900 text-white" : "text-zinc-500 hover:bg-zinc-200")}><Code className="size-3.5" />{code ? "Back to editor" : "HTML"}</button>
+        <button type="button" onClick={() => { if (code) { setCode(false); } else { setObject(null); setForm(null); setCode(true); } }} aria-pressed={code} title={code ? undefined : "HTML: for code you've been given to paste in"} aria-label={code ? undefined : "HTML"} className={cx("ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs", code ? "bg-zinc-900 text-white" : "text-zinc-500 hover:bg-zinc-200")}><Code className="size-3.5" />{code && "Back to editor"}</button>
       </div>
 
       {form && (

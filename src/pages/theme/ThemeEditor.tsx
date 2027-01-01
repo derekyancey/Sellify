@@ -39,7 +39,10 @@ function Editor({ themeId, loaded, products, collections, pages, blogs }: { them
   const [hist, setHist] = useState<Hist>({ past: [], now: loaded.design, future: [] });
   const [published, setPublished] = useState<Design>(loaded.published);
   const [saved, setSaved] = useState<Design>(loaded.design);
-  const [view, setView] = useState<{ name: string | null; path: string }>({ name: "index", path: "/" });
+  const [view, setView] = useState<{ name: string | null; path: string }>(() => {   // ?design=product.x&product=handle opens that page, e.g. from a product
+    const q = new URLSearchParams(location.search), name = q.get("design"), handle = q.get("product");
+    return name && name !== "index" && loaded.design[name] ? { name, path: `/products/${handle || products.find(p => p.status === "active")?.handle || "sample"}` } : { name: "index", path: "/" };
+  });
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("page");
   const [device, setDevice] = useState<keyof typeof DEVICE>("desktop");

@@ -9,6 +9,7 @@ import { money } from "../../lib/format";
 import { FIELDS, OPS, SORTS, collectionProducts, isMulti, matchesRules, needsValue, opsFor, salesByProduct, slug, valueOptions } from "../../lib/collections";
 import type { Collection, CollectionCondition, CollectionField, CollectionRules, CollectionSort, Product } from "../../lib/types";
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Select, Textarea, cx } from "../../components/ui";
+import RichTextEditor from "../../components/RichTextEditor";
 import { redirectMoved } from "../../lib/redirects";
 
 type Draft = Omit<Collection, "$id" | "$createdAt" | "siteId"> & { $id?: string };
@@ -96,7 +97,7 @@ function Editor({ initial, others, products, sales }: { initial: Draft; others: 
             <div className="space-y-3">
               <Field label="Title"><Input value={c.title} placeholder="e.g. Summer collection, Under $100, Staff picks"
                 onChange={e => setC(x => ({ ...x, title: e.target.value, handle: handleTouched ? x.handle : slug(e.target.value) }))} /></Field>
-              <Field label="Description" hint="HTML is allowed."><Textarea rows={4} value={c.description ?? ""} onChange={e => set("description", e.target.value)} /></Field>
+              <div><div className="mb-1 text-sm font-medium text-zinc-700">Description</div><RichTextEditor siteId={s.$id} label="Description" value={c.description ?? ""} onChange={html => set("description", html)} minHeight={140} /></div>
             </div>
           </Card>
 

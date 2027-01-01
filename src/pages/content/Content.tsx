@@ -3,6 +3,8 @@ import { Download, ExternalLink, Plus, Search } from "lucide-react";
 import { useSite } from "../../context/Site";
 import { create, list, ops, remove, update } from "../../lib/data";
 import { date } from "../../lib/format";
+import RichTextEditor from "../../components/RichTextEditor";
+import { TagsInput } from "../../components/forms";
 import { redirectMoved } from "../../lib/redirects";
 import { useAsync } from "../../lib/useAsync";
 import { articlePath, pagePath, slug, storeUrl, uniqueHandle } from "../../lib/urls";
@@ -97,15 +99,18 @@ function Editor({ kind, initial, all, onClose, onSaved }: { kind: Kind; initial:
   const oldPath = initial.$id ? pathOf(initial) : null;
   const moved = !!oldPath && oldPath !== newPath;
 
+  const [opened] = useState(() => JSON.stringify(r));
+  const close = () => { if (!busy && (JSON.stringify(r) === opened || confirm("Close without saving? Your changes will be lost."))) onClose(); };
+
   const save = async () => {
     if (!r.title?.trim()) { setErr("Title is required."); return; }
     if (siblings.includes(handle)) { setErr(`${newPath} is already used.`); return; }
     setBusy(true); setErr(null);
-    const data: any = { title: r.title.trim(), handle, bodyHtml: r.bodyHtml || undefined, published: r.published !== false,
+    const data: any = { title: r.title.trim(), handle, bodyHtml: r.bodyHtml || null, published: r.published !== false,
       publishedAt: r.publishedAt || (r.published !== false ? new Date().toISOString() : undefined),
-      seoTitle: r.seoTitle || undefined, seoDescription: r.seoDescription || undefined };
-    if (art) Object.assign(data, { blogHandle: slug(a.blogHandle || "news"), blogTitle: a.blogTitle || undefined, author: a.author || undefined,
-      summaryHtml: a.summaryHtml || undefined, imageUrl: a.imageUrl || undefined, tags: a.tags ?? [] });
+      seoTitle: r.seoTitle || null, seoDescription: r.seoDescription || null };
+    if (art) Object.assign(data, { blogHandle: slug(a.blogHandle || "news"), blogTitle: a.blogTitle || null, author: a.author || null,
+      summaryHtml: a.summaryHtml || null, imageUrl: a.imageUrl || null, tags: a.tags ?? [] });
     try {
       if (initial.$id) await update(kind, initial.$id, data); else await create(kind, { ...data, siteId: s.$id });
       if (moved && keepOldUrl) await redirectMoved(s.$id, oldPath, newPath);
@@ -118,19 +123,19 @@ function Editor({ kind, initial, all, onClose, onSaved }: { kind: Kind; initial:
   };
 
   return (
-    <Modal open wide title={initial.$id ? `Edit ${art ? "post" : "page"}` : `Create ${art ? "post" : "page"}`} onClose={onClose}
-      footer={<>{initial.$id && <Button variant="ghost" className="mr-auto !text-red-600" onClick={del}>Delete</Button>}<Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
+    <Modal open wide title={initial.$id ? `Edit ${art ? "post" : "page"}` : `Create ${art ? "post" : "page"}`} onClose={close}
+      footer={<>{initial.$id && <Button variant="ghost" className="mr-auto !text-red-600" onClick={del}>Delete</Button>}<Button onClick={close}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
       {err && <ErrorBox error={err} />}
       {initial.source === "shopify" && <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">Imported from Shopify. Importing again overwrites these fields.</p>}
       <Field label="Title"><Input value={r.title ?? ""} onChange={e => setR(x => ({ ...x, title: e.target.value, handle: handleTouched ? x.handle : "" }))} /></Field>
-      <Field label="Content" hint="HTML."><Textarea rows={12} className="font-mono text-xs" value={r.bodyHtml ?? ""} onChange={e => set("bodyHtml", e.target.value)} /></Field>
+      <div><div className="mb-1 text-sm font-medium text-zinc-700">Content</div><RichTextEditor siteId={s.$id} label="Content" value={r.bodyHtml ?? ""} onChange={html => set("bodyHtml", html)} minHeight={280} /></div>
       {art && <>
-        <Field label="Excerpt" hint="Shown in blog listings. HTML."><Textarea rows={2} value={a.summaryHtml ?? ""} onChange={e => set("summaryHtml", e.target.value)} /></Field>
+        <div><div className="mb-1 text-sm font-medium text-zinc-700">Summary</div><RichTextEditor compact siteId={s.$id} label="Summary" value={a.summaryHtml ?? ""} onChange={html => set("summaryHtml", html)} placeholder="A sentence or two, shown in the list of posts." minHeight={80} /></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Blog handle" hint="/blogs/{this}"><Input value={a.blogHandle ?? ""} onChange={e => set("blogHandle", e.target.value)} /></Field>
           <Field label="Blog title"><Input value={a.blogTitle ?? ""} onChange={e => set("blogTitle", e.target.value)} /></Field>
           <Field label="Author"><Input value={a.author ?? ""} onChange={e => set("author", e.target.value)} /></Field>
-          <Field label="Tags" hint="Comma separated"><Input value={(a.tags ?? []).join(", ")} onChange={e => set("tags", e.target.value.split(",").map(t => t.trim()).filter(Boolean))} /></Field>
+          <div className="text-sm"><div className="mb-1 font-medium text-zinc-700">Tags</div><TagsInput value={a.tags ?? []} onChange={t => set("tags", t)} /></div>
         </div>
         <Field label="Featured image URL"><Input value={a.imageUrl ?? ""} onChange={e => set("imageUrl", e.target.value)} /></Field>
       </>}
