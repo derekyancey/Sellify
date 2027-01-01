@@ -517,7 +517,7 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 @media (max-width: 749px) {
   .landing > section { padding-block: 56px; }
   .landing-hero { min-height: 0; padding-top: 88px !important; }
-  .landing-hero::before { width: 72vw; right: -48vw; top: 120px; box-shadow: inset 14px -6px 30px -8px #e9b0ff, inset 4px -2px 8px -2px #fff; }
+  .landing-hero::before { width: 64vw; right: -42vw; top: calc(32vw + 16px); box-shadow: inset 14px -6px 30px -8px #e9b0ff, inset 4px -2px 8px -2px #fff; }
   .landing-rows > div, .landing-two { grid-template-columns: minmax(0, 1fr); }
   .landing-two { gap: 40px; }
 }
