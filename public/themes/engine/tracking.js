@@ -4,7 +4,10 @@
  * GOOGLE_ADS_ID, GOOGLE_ADS_PURCHASE_LABEL). With none set this does nothing and loads nothing.
  *
  * Events: PageView, ViewContent, AddToCart, InitiateCheckout, Purchase (once per paid order, with the store's order number
- * as the transaction ID; free orders aren't reported).
+ * as the transaction ID). Free downloads aren't sales: they're Lead (GA4: generate_lead) when the form is sent and
+ * FreeDownload (GA4 only: free_download) once the order is confirmed.
+ * GA4 also gets page_not_found (with the URL and where the visitor came from) and search.
+ * Page views are sent once the page has its final title, because GA4 reports group pages by title.
  * Also remembers the landing page's UTM / click ids (fbclid, ttclid, gclid) for the session.
  */
 (function () {
@@ -28,7 +31,7 @@
       window.gtag = function () { window.dataLayer.push(arguments); };
       window.gtag("js", new Date());
       load("https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(t.ga4 || t.ads));
-      if (t.ga4) window.gtag("config", t.ga4);
+      if (t.ga4) window.gtag("config", t.ga4, { send_page_view: false });   // onPage sends it
       if (t.ads) window.gtag("config", t.ads);
     });
   }
@@ -40,18 +43,22 @@
     var cur2 = d.currency || cur;
     safe(function () {
       if (T.meta && window.fbq) {
-        var m = { PageView: ["PageView"], ViewContent: ["ViewContent"], AddToCart: ["AddToCart"], InitiateCheckout: ["InitiateCheckout"], Purchase: ["Purchase"] }[ev];
+        var m = { PageView: ["PageView"], ViewContent: ["ViewContent"], AddToCart: ["AddToCart"], InitiateCheckout: ["InitiateCheckout"], Purchase: ["Purchase"], Lead: ["Lead"] }[ev];
         var p = ev === "PageView" ? undefined : { content_ids: ids, content_type: "product", value: value, currency: cur2, num_items: items.reduce(function (n, i) { return n + (i.quantity || 1); }, 0), contents: items.map(function (i) { return { id: String(i.id), quantity: i.quantity || 1, item_price: i.price }; }) };
-        if (d.eventId) window.fbq("track", m[0], p, { eventID: d.eventId }); else window.fbq("track", m[0], p);
+        if (!m) { /* not a Meta event */ }
+        else if (d.eventId) window.fbq("track", m[0], p, { eventID: d.eventId }); else window.fbq("track", m[0], p);
       }
       if (T.tiktok && window.ttq) {
-        var tm = { PageView: null, ViewContent: "ViewContent", AddToCart: "AddToCart", InitiateCheckout: "InitiateCheckout", Purchase: "CompletePayment" }[ev];
+        var tm = { PageView: null, ViewContent: "ViewContent", AddToCart: "AddToCart", InitiateCheckout: "InitiateCheckout", Purchase: "CompletePayment", Lead: "SubmitForm" }[ev];
         if (ev === "PageView") window.ttq.page();
-        else window.ttq.track(tm, { content_type: "product", contents: items.map(function (i) { return { content_id: String(i.id), content_name: i.name, quantity: i.quantity || 1, price: i.price }; }), value: value, currency: cur2 });
+        else if (tm) window.ttq.track(tm, { content_type: "product", contents: items.map(function (i) { return { content_id: String(i.id), content_name: i.name, quantity: i.quantity || 1, price: i.price }; }), value: value, currency: cur2 });
       }
       if ((T.ga4 || T.ads) && window.gtag) {
         var gi = items.map(function (i) { return { item_id: String(i.id), item_name: i.name, price: i.price, quantity: i.quantity || 1 }; });
-        if (ev === "ViewContent") window.gtag("event", "view_item", { currency: cur2, value: value, items: gi });
+        if (ev === "PageView") { if (T.ga4) window.gtag("event", "page_view", { send_to: T.ga4, page_title: document.title, page_location: location.href }); }
+        else if (ev === "Lead") window.gtag("event", "generate_lead", { currency: cur2, value: 0, items: gi });
+        else if (ev === "FreeDownload") window.gtag("event", "free_download", { transaction_id: d.orderId, items: gi });
+        else if (ev === "ViewContent") window.gtag("event", "view_item", { currency: cur2, value: value, items: gi });
         else if (ev === "AddToCart") window.gtag("event", "add_to_cart", { currency: cur2, value: value, items: gi });
         else if (ev === "InitiateCheckout") window.gtag("event", "begin_checkout", { currency: cur2, value: value, items: gi });
         else if (ev === "Purchase") {
@@ -101,10 +108,9 @@
 
   function onOrder(o) {
     if (!T || !o || !o.id) return;                                  // not loaded yet: replayed after load
-    if (!(Number(o.total) > 0)) return;                             // free downloads aren't sales
     if (list("mb_purchased").indexOf(o.id) !== -1 || !paidHere(o.id)) return;
     remind("mb_purchased", o.id);
-    send("Purchase", {
+    send(Number(o.total) > 0 ? "Purchase" : "FreeDownload", {       // free downloads aren't sales
       items: (o.items || []).map(function (i) { return { id: i.productId, name: i.title, price: Number(i.price) || 0, quantity: i.quantity || 1 }; }),
       value: o.total, currency: o.currency, orderId: String(o.number), eventId: "order-" + o.number,
     });
@@ -114,8 +120,17 @@
     last = d || {};
     if (!T) return;                                                 // not configured (or not loaded yet: replayed after load)
     send("PageView");
+    if (d && T.ga4 && window.gtag) {
+      if (d.type === "missing") window.gtag("event", "page_not_found", { missing_path: location.pathname.slice(0, 100), came_from: (document.referrer || "direct").slice(0, 100) });
+      if (d.type === "search" && d.query) window.gtag("event", "search", { search_term: d.query });
+    }
     if (d && d.type === "product" && d.product) send("ViewContent", { items: [itemOf(d.product)], value: Number(d.product.price) || 0 });
   }
+
+  // The free download form (data-free) skips the cart.
+  document.addEventListener("submit", function (e) {
+    if (T && last.product && e.target.dataset && e.target.dataset.free) send("Lead", { items: [itemOf(last.product, last.ctx && last.ctx.variant)] });
+  }, true);
 
   // Add to cart / checkout clicks (the theme uses data-add, data-buynow and data-checkout buttons).
   document.addEventListener("click", function (e) {
