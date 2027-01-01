@@ -171,13 +171,13 @@ SCHEMA = {
         "indexes": [("by_site", TablesDBIndexType.KEY, ["siteId"])],
     },
     # The store's design, made in Online store -> Themes -> Customize: one JSON document per name ("theme", "index",
-    # "product", "product.<suffix>"). "themes" is what visitors see (the storefront Worker serves it in place of the
+    # "product", "product.<suffix>"). "theme_designs" is what visitors see (the storefront Worker serves it in place of the
     # theme's own file); "theme_drafts" is unpublished work and is never public.
     **{table: {
-        "public_read": table == "themes",
+        "public_read": table == "theme_designs",
         "columns": [S("siteId", 36, True), S("themeId", 32, True), S("name", 96, True), LT("data")],
         "indexes": [("by_name", TablesDBIndexType.UNIQUE, ["siteId", "themeId", "name"])],
-    } for table in ("themes", "theme_drafts")},
+    } for table in ("theme_designs", "theme_drafts")},
     "redirects": {
         "public_read": True,  # storefronts follow them with Yancey.redirect()
         "columns": [S("siteId", 36, True), S("path", 512, True), S("target", 2048, True), S("source", 16)],

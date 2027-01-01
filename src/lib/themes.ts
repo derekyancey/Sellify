@@ -8,7 +8,7 @@ import type { Site, ThemeDoc } from "./types";
  * theme can be previewed with any store's live products before it is published.
  *
  * A store changes its theme in the theme editor. The folder stays the original; changed documents are rows in
- * `theme_drafts` while being worked on and in `themes` once published.
+ * `theme_drafts` while being worked on and in `theme_designs` once published.
  */
 export interface ThemeInfo { id: string; name: string; description?: string; version?: string; logo?: string;
   productTemplates: { suffix: string; label: string; custom?: boolean }[] }
@@ -30,14 +30,14 @@ async function themeFile(id: string, path: string): Promise<Json> {
 }
 
 const notCreated = (e: any) => e?.code === 404;
-async function docs(table: "themes" | "theme_drafts", siteId: string, themeId: string): Promise<ThemeDoc[]> {
+async function docs(table: "theme_designs" | "theme_drafts", siteId: string, themeId: string): Promise<ThemeDoc[]> {
   return (await list(table, siteId)).filter(r => r.themeId === themeId);
 }
 const parsed = (rows: ThemeDoc[]): Design => Object.fromEntries(rows.flatMap(r => { try { return [[r.name, JSON.parse(r.data)]]; } catch { return []; } }));
 
 /** A theme's name and product templates; with a store, as that store has published it. */
 export async function loadTheme(id: string, siteId?: string): Promise<ThemeInfo> {
-  const own = siteId ? parsed(await docs("themes", siteId, id).catch(e => { if (notCreated(e)) return []; throw e; })).theme : null;
+  const own = siteId ? parsed(await docs("theme_designs", siteId, id).catch(e => { if (notCreated(e)) return []; throw e; })).theme : null;
   const t = own ?? await themeFile(id, "theme.json");
   return { id, name: t.name, description: t.description, version: t.version, logo: t.logo, productTemplates: t.productTemplates ?? [{ suffix: "", label: "Default product" }] };
 }
@@ -65,8 +65,8 @@ export interface LoadedDesign {
 export async function loadDesign(themeId: string, siteId: string): Promise<LoadedDesign> {
   const theme = await themeFile(themeId, "theme.json");
   let ready = true;
-  const read = (t: "themes" | "theme_drafts") => docs(t, siteId, themeId).then(parsed).catch(e => { if (!notCreated(e)) throw e; ready = false; return {} as Design; });
-  const [live, draft] = await Promise.all([read("themes"), read("theme_drafts")]);
+  const read = (t: "theme_designs" | "theme_drafts") => docs(t, siteId, themeId).then(parsed).catch(e => { if (!notCreated(e)) throw e; ready = false; return {} as Design; });
+  const [live, draft] = await Promise.all([read("theme_designs"), read("theme_drafts")]);
   const names = ["index", ...(theme.productTemplates ?? [{ suffix: "" }]).map((t: { suffix: string }) => templateName(t.suffix))];
   const files = await Promise.all(names.map(n => themeFile(themeId, `templates/${n}.json`)));
   const original: Design = { theme, ...Object.fromEntries(names.map((n, i) => [n, files[i]])) };
@@ -74,7 +74,7 @@ export async function loadDesign(themeId: string, siteId: string): Promise<Loade
   return { original, published, design: { ...published, ...draft }, drafts: Object.keys(draft), ready };
 }
 
-async function put(table: "themes" | "theme_drafts", siteId: string, themeId: string, changes: Record<string, Json | null>) {
+async function put(table: "theme_designs" | "theme_drafts", siteId: string, themeId: string, changes: Record<string, Json | null>) {
   const rows = await docs(table, siteId, themeId);
   for (const [name, doc] of Object.entries(changes)) {
     const row = rows.find(r => r.name === name);
@@ -90,6 +90,6 @@ export const saveDrafts = (siteId: string, themeId: string, changes: Record<stri
 export async function publishDesign(siteId: string, themeId: string, changes: Record<string, Json | null>) {
   // Pages first: the theme document lists product templates, which must exist before products can use them.
   const order = Object.entries(changes).sort(([a], [b]) => Number(a === "theme") - Number(b === "theme"));
-  await put("themes", siteId, themeId, Object.fromEntries(order));
+  await put("theme_designs", siteId, themeId, Object.fromEntries(order));
   await put("theme_drafts", siteId, themeId, Object.fromEntries(order.map(([n]) => [n, null])));
 }

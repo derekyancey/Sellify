@@ -271,16 +271,16 @@ export interface Page extends Base {
 }
 
 /** One document of a store's design, made in the theme editor: "theme" (colors, fonts, header, footer), "index" or "product[.suffix]".
- *  `themes` holds what is published (public-read: the storefront draws it), `theme_drafts` what is still being worked on (admins only).
+ *  `theme_designs` holds what is published (public-read: the storefront draws it), `theme_drafts` what is still being worked on (admins only).
  *  No row = the theme's own file under public/themes/<id>/. */
 export interface ThemeDoc extends Base { siteId: string; themeId: string; name: string; data: string }
 
 export type TableName = "sites" | "products" | "orders" | "customers" | "collections" | "discounts" | "segments" | "templates" | "campaigns" | "checkouts" | "automations"
-  | "redirects" | "articles" | "pages" | "downloads" | "branding" | "themes" | "theme_drafts";
+  | "redirects" | "articles" | "pages" | "downloads" | "branding" | "theme_designs" | "theme_drafts";
 interface TableMap {
   sites: Site; products: Product; orders: Order; customers: Customer; collections: Collection; discounts: Discount;
   segments: Segment; templates: EmailTemplate; campaigns: Campaign; checkouts: Checkout; automations: Automation;
   redirects: Redirect; articles: Article; pages: Page; downloads: Download; branding: Branding;
-  themes: ThemeDoc; theme_drafts: ThemeDoc;
+  theme_designs: ThemeDoc; theme_drafts: ThemeDoc;
 }
 export type RowOf<T extends TableName> = TableMap[T];

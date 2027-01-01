@@ -170,6 +170,8 @@
       case "group": {
         var tag = n.href ? "a" : "div";
         var cls = "g" + sizeClass(n) + (n.mobileColumn ? " m-col" : "") + (n.bg ? " has-bg" : "") + (n.scheme ? " " + n.scheme + " scheme" : "") + ((n.sizes || []).indexOf("height-fill") >= 0 ? " h-fill" : "");
+        var gs = n.style || {}, mid = gs["--horizontal-alignment"] === "center", rowed = String(gs["--flex-direction"] || "").indexOf("row") === 0;
+        if (mid && !rowed) cls += " g--center"; else if (mid && n.mobileColumn) cls += " g--center-m";   // centred text stays centred when it wraps
         return "<" + tag + ' class="' + cls + '"' + (n.href ? ' href="' + attr(href(n.href)) + '"' : "") + styleOf(n.style, align(n)) + ">" + bgMedia(n.bg) + block(n.children, ctx) + "</" + tag + ">";
       }
       case "text":
@@ -784,7 +786,7 @@
     var q = [{ method: "equal", attribute: "siteId", values: [cfg.site] }, { method: "equal", attribute: "themeId", values: [themeId] }, { method: "limit", values: [200] }]
       .map(function (x, i) { return "queries[" + i + "]=" + encodeURIComponent(JSON.stringify(x)); }).join("&");
     try {
-      var res = await fetch(cfg.endpoint + "/tablesdb/yancey/tables/themes/rows?" + q, { headers: { "X-Appwrite-Project": cfg.project } });
+      var res = await fetch(cfg.endpoint + "/tablesdb/yancey/tables/theme_designs/rows?" + q, { headers: { "X-Appwrite-Project": cfg.project } });
       if (res.ok) (await res.json()).rows.forEach(function (r) { try { out[r.name] = JSON.parse(r.data); } catch (e) { /* keep the theme's own file */ } });
     } catch (e) { /* offline: the theme's own files */ }
     return out;

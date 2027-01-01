@@ -110,7 +110,7 @@ async function designFile(pathname, env, ctx) {
   const name = pathname === "/theme.json" ? "theme" : (pathname.match(/^\/templates\/([\w.-]{1,90})\.json$/) || [])[1];
   if (!name) return null;
   try {
-    const [row] = await new Store(env, ctx).rows("themes", [eq("themeId", env.THEME_ID), eq("name", name), { method: "limit", values: [1] }], DESIGN_SECONDS);
+    const [row] = await new Store(env, ctx).rows("theme_designs", [eq("themeId", env.THEME_ID), eq("name", name), { method: "limit", values: [1] }], DESIGN_SECONDS);
     if (!row || !row.data) return null;
     JSON.parse(row.data);   // never serve a broken design
     const res = new Response(toEdgeFiles(row.data, env), { headers: { "Content-Type": "application/json" } });

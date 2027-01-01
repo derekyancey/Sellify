@@ -269,7 +269,7 @@ function Editor({ themeId, loaded, products, collections, pages, blogs }: { them
           <Button variant="primary" className="!py-1.5" loading={busy} disabled={!changed.length || !loaded.ready} onClick={publish}>Publish</Button>
         </div>
       </header>
-      {!loaded.ready && <p className="bg-amber-50 px-4 py-2 text-sm text-amber-900">You can try things out, but saving isn't switched on yet: the database needs two new tables (<code>themes</code> and <code>theme_drafts</code>). Run <code>appwrite/setup.py</code> once.</p>}
+      {!loaded.ready && <p className="bg-amber-50 px-4 py-2 text-sm text-amber-900">You can try things out, but saving isn't switched on yet: the database needs two new tables (<code>theme_designs</code> and <code>theme_drafts</code>). Run <code>appwrite/setup.py</code> once.</p>}
       {msg && <p role="status" className="flex items-center justify-between bg-sky-50 px-4 py-2 text-sm text-sky-900">{msg}<button className="text-xs underline" onClick={() => setMsg(null)}>Close</button></p>}
       <p className="bg-amber-50 px-4 py-2 text-sm text-amber-900 lg:hidden">Designing needs a bigger screen. Open this on a computer.</p>
 

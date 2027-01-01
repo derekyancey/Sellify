@@ -183,7 +183,7 @@ function SectionPanel({ node: n, set, ctx }: Props) {
 
 /* ---------- blocks ---------- */
 function TextStyle({ node: n, set, sizes }: { node: Json; set: Set; sizes: boolean }) {
-  const { s, put } = styled(n, set), align = s["--text-align"] ?? "left";
+  const { s, put } = styled(n, set), align = s["--text-align"];   // not set: follows the section
   return <Group title="Style">
     {sizes && <SelectRow label="Size" value={n.cls === "paragraph" ? "rte" : n.cls ?? "rte"} options={SIZES} onChange={cls => set({ cls, ...(cls === "custom" ? { style: { ...n.style, "--font-size": s["--font-size"] ?? "20px" } } : {}) })} />}
     {n.cls === "custom" && <><Slider label="Text size" min={8} max={140} value={/rem$/.test(String(s["--font-size"])) ? Math.round(parseFloat(s["--font-size"]) * 16) : px(s["--font-size"]) || 16} onChange={v => put({ "--font-size": `${v}px` })} />
@@ -191,7 +191,7 @@ function TextStyle({ node: n, set, sizes }: { node: Json; set: Set; sizes: boole
       <Choice label="Weight" value={Number(s["--font-weight"]) >= 600 || String(s["--font-weight"]).includes("heading") ? "700" : "400"} onChange={v => put({ "--font-weight": v })} options={[["400", "Regular"], ["700", "Bold"]]} /></>}
     <Choice label="Align" value={align} options={[["left", <AlignLeft />, "Left"], ["center", <AlignCenter />, "Center"], ["right", <AlignRight />, "Right"]]}
       onChange={v => put({ "--text-align": v, "--width": "100%", ...(v === "left" ? (s["--max-width"] === "var(--max-width--body-none)" ? { "--max-width": "var(--max-width--body-normal)" } : {}) : { "--max-width": "var(--max-width--body-none)" }) })} />
-    {align === "left" && <SelectRow label="Line length" value={s["--max-width"] ?? "var(--max-width--body-normal)"} options={[["var(--max-width--body-narrow)", "Short"], ["var(--max-width--body-normal)", "Comfortable"], ["var(--max-width--body-none)", "Full width"]]} onChange={v => put({ "--max-width": v })} />}
+    {(!align || align === "left") && <SelectRow label="Line length" value={s["--max-width"] ?? "var(--max-width--body-normal)"} options={[["var(--max-width--body-narrow)", "Short"], ["var(--max-width--body-normal)", "Comfortable"], ["var(--max-width--body-none)", "Full width"]]} onChange={v => put({ "--max-width": v })} />}
     <ColorRow label="Color" value={s["--color"]} none="var(--color-foreground)" onChange={v => put({ "--color": v })} />
   </Group>;
 }
