@@ -709,6 +709,8 @@
     }
     function showThanks(res) {
       var o = res.order, links = [];
+      window.__mbOrder = o;   // paid and confirmed: tracking.js reports the purchase
+      window.dispatchEvent(new CustomEvent("mb:order", { detail: o }));
       o.items.forEach(function (i) {
         if (i.download) links.push(i.download);
         if (i.bundle) i.bundle.files.forEach(function (f) { if (f.download) links.push(f.download); });

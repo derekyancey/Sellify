@@ -3,8 +3,9 @@
  * IDs come from /store.json -> "tracking" (set as Worker vars: META_PIXEL_ID, TIKTOK_PIXEL_ID, GA4_ID,
  * GOOGLE_ADS_ID, GOOGLE_ADS_PURCHASE_LABEL). With none set this does nothing and loads nothing.
  *
- * Events: PageView, ViewContent, AddToCart, InitiateCheckout, Purchase (once per order, de-duplicated), and for
- * free downloads Lead (GA4: generate_lead) when the form is sent, FreeDownload (GA4: free_download) when it's delivered.
+ * Events: PageView, ViewContent, AddToCart, InitiateCheckout, Purchase (once per paid order, with the store's order number
+ * as the transaction ID). Free downloads aren't sales: they're Lead (GA4: generate_lead) when the form is sent and
+ * FreeDownload (GA4 only: free_download) once the order is confirmed.
  * GA4 also gets page_not_found (with the URL and where the visitor came from) and search.
  * Page views are sent once the page has its final title, because GA4 reports group pages by title.
  * Also remembers the landing page's UTM / click ids (fbclid, ttclid, gclid) for the session.
@@ -76,13 +77,17 @@
     } catch (e) {}
   }
 
-  function itemOf(p, v, qty) { return { id: (v && v.sku) || p.$id, name: p.title, price: Number(v ? v.price : p.price) || 0, quantity: qty || 1 }; }
+  // The product ID is the item ID everywhere, as in the product feed, so views, carts and purchases line up.
+  function itemOf(p, v, qty) { return { id: p.$id, name: p.title, price: Number(v ? v.price : p.price) || 0, quantity: qty || 1 }; }
 
   async function cartItems() {   // the visitor's cart, priced from the catalog
     if (!window.Yancey) return [];
     var items = Yancey.cart.items(), list = await Yancey.products().catch(function () { return []; });
-    return items.map(function (it) {
-      var p = list.find(function (x) { return x.$id === it.productId; });
+    var found = await Promise.all(items.map(function (it) {   // unlisted products aren't in the list
+      return list.find(function (x) { return x.$id === it.productId; }) || Yancey.product(it.productId).catch(function () { return null; });
+    }));
+    return items.map(function (it, n) {
+      var p = found[n];
       if (!p) return null;
       var v = (p.variants || []).find(function (x) { return x.id === it.variantId; });
       return itemOf(p, v, it.quantity);
@@ -90,19 +95,25 @@
   }
   var sum = function (a) { return a.reduce(function (n, i) { return n + i.price * i.quantity; }, 0); };
 
-  function purchaseOnReturn() {
+  /* Purchase: reported from the store's own paid order (real total after discounts, real items), which the thank-you
+     page loads once the payment is confirmed. Receipt emails link to that same page, so an order only counts in the
+     browser that paid for it: one that started the checkout, or that just came back from PayPal or Stripe. */
+  function list(key) { try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { return []; } }
+  function remind(key, id) { try { localStorage.setItem(key, JSON.stringify(list(key).concat([id]).slice(-20))); } catch (e) {} }
+
+  function paidHere(id) {
     var q = new URLSearchParams(location.search);
-    if (!(q.get("checkout") || (q.get("token") && q.get("PayerID") !== null))) return;
-    var id = q.get("checkout") && q.get("checkout") !== "success" ? q.get("checkout") : q.get("token") || "success";
-    try {
-      var snap = JSON.parse(sessionStorage.getItem("mb_checkout") || "null");
-      if (!snap) return;                                            // no checkout started in this browser
-      var done = JSON.parse(localStorage.getItem("mb_purchased") || "[]");
-      if (done.indexOf(snap.at) !== -1) return;                     // already reported
-      send(snap.value > 0 ? "Purchase" : "FreeDownload", { items: snap.items, value: snap.value, orderId: id === "success" ? "mb-" + snap.at : id, eventId: "p-" + snap.at });
-      done.push(snap.at); localStorage.setItem("mb_purchased", JSON.stringify(done.slice(-20)));
-      sessionStorage.removeItem("mb_checkout");
-    } catch (e) {}
+    return list("mb_started").indexOf(id) !== -1 || !!(q.get("token") && q.get("PayerID") !== null) || /^https:\/\/checkout\.stripe\.com(\/|$)/.test(document.referrer);
+  }
+
+  function onOrder(o) {
+    if (!T || !o || !o.id) return;                                  // not loaded yet: replayed after load
+    if (list("mb_purchased").indexOf(o.id) !== -1 || !paidHere(o.id)) return;
+    remind("mb_purchased", o.id);
+    send(Number(o.total) > 0 ? "Purchase" : "FreeDownload", {       // free downloads aren't sales
+      items: (o.items || []).map(function (i) { return { id: i.productId, name: i.title, price: Number(i.price) || 0, quantity: i.quantity || 1 }; }),
+      value: o.total, currency: o.currency, orderId: String(o.number), eventId: "order-" + o.number,
+    });
   }
 
   function onPage(d) {
@@ -114,46 +125,34 @@
       if (d.type === "search" && d.query) window.gtag("event", "search", { search_term: d.query });
     }
     if (d && d.type === "product" && d.product) send("ViewContent", { items: [itemOf(d.product)], value: Number(d.product.price) || 0 });
-    purchaseOnReturn();
   }
 
-  /** Remember what is being bought, so the thank-you page can report it. */
-  function startCheckout(items) {
-    var snap = { at: Date.now(), items: items, value: sum(items) };
-    try { sessionStorage.setItem("mb_checkout", JSON.stringify(snap)); } catch (x) {}
-    return snap;
-  }
-  function onlyThis() { return [itemOf(last.product, last.ctx && last.ctx.variant)]; }
-
-  // The free download form skips the cart, like Buy now.
+  // The free download form (data-free) skips the cart.
   document.addEventListener("submit", function (e) {
-    if (!T || !last.product || !e.target.dataset || !e.target.dataset.free) return;
-    send("Lead", { items: startCheckout(onlyThis()).items });
+    if (T && last.product && e.target.dataset && e.target.dataset.free) send("Lead", { items: [itemOf(last.product, last.ctx && last.ctx.variant)] });
   }, true);
 
-  // Add to cart / Buy now / checkout clicks (the theme uses data-add, data-buynow and data-checkout buttons).
+  // Add to cart / checkout clicks (the theme uses data-add, data-buynow and data-checkout buttons).
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-add],[data-buynow],[data-checkout]");
     if (!t || !T) return;
-    if (t.dataset.buynow) {
-      if (!last.product) return;
-      var now = startCheckout(onlyThis());
-      send("InitiateCheckout", { items: now.items, value: now.value });
-    } else if (t.dataset.add) {
+    if (t.dataset.add) {
       var p = last.product, price = p ? Number(p.price) || 0 : 0;
       if (p) setTimeout(function () {   // after the theme has added it, so the chosen variant is final
         var v = last.ctx && last.ctx.variant;
         send("AddToCart", { items: [itemOf(p, v)], value: v ? Number(v.price) : price });
       }, 0);
+    } else if (t.dataset.buynow) {
+      var bp = last.product, bv = bp && ((last.ctx && last.ctx.variant) || (bp.variants || [])[0]);
+      if (bp) { var one = [itemOf(bp, bv)]; send("InitiateCheckout", { items: one, value: sum(one) }); }
     } else if (t.dataset.checkout) {
-      cartItems().then(function (items) {
-        var snap = startCheckout(items);
-        send("InitiateCheckout", { items: items, value: snap.value });
-      });
+      cartItems().then(function (items) { send("InitiateCheckout", { items: items, value: sum(items) }); });
     }
   }, true);
 
   window.MBTrack = { send: send };
+  window.addEventListener("yancey:checkout", function (e) { if (e.detail && e.detail.checkoutId) remind("mb_started", e.detail.checkoutId); });
+  window.addEventListener("mb:order", function (e) { onOrder(e.detail); });
   window.addEventListener("mb:page", function (e) { last = e.detail || {}; onPage(e.detail); });
 
   remember();
@@ -161,5 +160,6 @@
     cur = s.currency || "USD";
     if (s.tracking && (s.tracking.meta || s.tracking.tiktok || s.tracking.ga4 || s.tracking.ads)) init(s.tracking);
     if (window.__mbPage) onPage(window.__mbPage);   // the page rendered before this finished loading
+    onOrder(window.__mbOrder);
   }).catch(function () {});
 })();

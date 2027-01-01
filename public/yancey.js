@@ -258,6 +258,8 @@
       extra.email = typed.trim();
       res = await send();
     }
+    // Lets the page's tracking recognise this order when the buyer comes back from paying.
+    window.dispatchEvent(new CustomEvent("yancey:checkout", { detail: { checkoutId: res.checkoutId, provider: provider } }));
     location.href = res.url;
   }
 
