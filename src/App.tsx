@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/Auth";
 import { SiteProvider, useSite, useStorePath, useStores } from "./context/Site";
@@ -40,6 +41,9 @@ import Automations from "./pages/marketing/Automations";
 import { plannedPages } from "./lib/nav";
 import ErrorBoundary from "./components/ErrorBoundary";
 
+// Only downloaded when you design your store.
+const ThemeEditor = lazy(() => import("./pages/theme/ThemeEditor"));
+
 function Guarded() {
   const { user, loading } = useAuth();
   if (loading) return <div className="p-8"><Loading /></div>;
@@ -70,6 +74,7 @@ function StoreRoutes() {
   const needsUrl = (el: React.ReactNode) => site.domain ? el : <NoUrl />;
   return (
     <Routes>
+      <Route path="channels/online-store/themes/:themeId/edit" element={<ErrorBoundary fullPage><Suspense fallback={<div className="p-8"><Loading label="Opening the theme editor…" /></div>}><ThemeEditor key={site.$id} /></Suspense></ErrorBoundary>} />
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="settings" element={<StoreSettings />} />

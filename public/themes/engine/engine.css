@@ -443,3 +443,18 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 .account__order li.account__bundle { flex-wrap: wrap; }
 .account__bundle > .bfiles, .account__bundle > .bfiles__fold { flex-basis: 100%; }
 .bfiles__fold summary { cursor: pointer; font-size: 14px; text-decoration: underline; padding: 4px 0; }
+
+/* what the dashboard's text editor can insert: columns, call-outs, FAQs, tables, videos, buttons */
+.t a.btn { text-decoration: none; }
+.t p + .btn, .t .rte-cols, .t .rte-note, .t .rte-video, .t .rte-table, .t .rte-faq, .t blockquote, .t hr { margin-block: 1em; }
+.rte-cols { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 24px; }
+@media (max-width: 749px) { .rte-cols { grid-auto-flow: row; } }
+.rte-note { padding: 16px 20px; border-radius: 10px; background: rgb(var(--color-foreground-rgb) / .07); }
+.rte-video { position: relative; aspect-ratio: 16 / 9; width: 100%; }
+.rte-video iframe, .rte-video video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.rte-table { width: 100%; border-collapse: collapse; }
+.rte-table th, .rte-table td { border: 1px solid rgb(var(--color-foreground-rgb) / .2); padding: 8px 12px; text-align: left; vertical-align: top; }
+.t blockquote { margin-inline: 0; padding-left: 16px; border-left: 3px solid rgb(var(--color-foreground-rgb) / .3); }
+.t hr { border: 0; border-top: 1px solid rgb(var(--color-foreground-rgb) / .2); }
+.rte-faq { border-block: 1px solid rgb(var(--color-foreground-rgb) / .2); padding: 12px 0; }
+.rte-faq > summary { cursor: pointer; font-weight: 700; }

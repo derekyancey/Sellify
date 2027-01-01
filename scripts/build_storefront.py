@@ -30,9 +30,11 @@ html = (out / "index.html").read_text(encoding="utf-8")
 html = html.replace('data-theme-root="./"', 'data-theme-root="/"')
 html = html.replace('href="../engine/', 'href="/engine/').replace('src="../engine/', 'src="/engine/')
 (out / "index.html").write_text(html, encoding="utf-8")
-if proxy:
+if (out / "store.json").exists():
     store = json.loads((out / "store.json").read_text(encoding="utf-8"))
-    store["endpoint"] = "/appwrite/v1"
+    store["theme"] = theme_id   # so the page can find the design published in the theme editor
+    if proxy:
+        store["endpoint"] = "/appwrite/v1"
     (out / "store.json").write_text(json.dumps(store, indent=2) + "\n", encoding="utf-8")
 
 print(f"Storefront for theme '{theme_id}' written to {out}")

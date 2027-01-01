@@ -22,6 +22,7 @@
 
 const READ_TABLES = new Set(["products", "collections", "pages", "articles", "redirects"]);
 const CACHE_SECONDS = 300;
+const DESIGN_SECONDS = 60;   // how long a design published in the theme editor takes to reach visitors, at most
 
 export default {
   async fetch(request, env, ctx) {
@@ -40,7 +41,7 @@ export default {
     // Theme files: the engine, theme JSON, templates, yancey.js and store settings.
     if (url.pathname === "/store.json") return storeJson(env);
     const asset = assetPath(url.pathname, env);
-    if (asset) return themeFile(asset, env, ctx);
+    if (asset) return (await designFile(url.pathname, env, ctx)) || themeFile(asset, env, ctx);
 
     // Shopify sends /products/x/ and /PRODUCTS/X to the same page; keep URLs in one form.
     const clean = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
@@ -101,6 +102,21 @@ function assetPath(p, env) {
   if (p === "/yancey.js") return "/yancey.js";
   if (p === "/banner.jpg") return `/themes/${env.THEME_ID}/banner.jpg`;   // the thank-you page header
   return null;
+}
+
+/** theme.json or a template as published in the theme editor (admin: Online store → Themes → Customize), which replaces
+ *  the theme's own file. Null when the merchant hasn't changed it, or Appwrite can't be reached. */
+async function designFile(pathname, env, ctx) {
+  const name = pathname === "/theme.json" ? "theme" : (pathname.match(/^\/templates\/([\w.-]{1,90})\.json$/) || [])[1];
+  if (!name) return null;
+  try {
+    const [row] = await new Store(env, ctx).rows("themes", [eq("themeId", env.THEME_ID), eq("name", name), { method: "limit", values: [1] }], DESIGN_SECONDS);
+    if (!row || !row.data) return null;
+    JSON.parse(row.data);   // never serve a broken design
+    const res = new Response(toEdgeFiles(row.data, env), { headers: { "Content-Type": "application/json" } });
+    res.headers.set("Cache-Control", `public, max-age=${DESIGN_SECONDS}`);
+    return res;
+  } catch (e) { console.error("design lookup failed", e); return null; }
 }
 
 async function themeFile(path, env, ctx) {
@@ -190,7 +206,7 @@ const text = (html) => (html ? String(html).replace(/<[^>]+>/g, " ").replace(/&n
 class Store {
   constructor(env, ctx) { this.env = env; this.ctx = ctx; }
 
-  async rows(table, queries) {
+  async rows(table, queries, ttl = CACHE_SECONDS) {
     const e = this.env;
     const q = [eq("siteId", e.SITE_ID), ...queries].map((x, i) => `queries[${i}]=${encodeURIComponent(JSON.stringify(x))}`).join("&");
     const url = `${e.APPWRITE_ENDPOINT}/tablesdb/${e.APPWRITE_DATABASE}/tables/${table}/rows?${q}`;
@@ -200,7 +216,7 @@ class Store {
       res = await fetch(url, { headers: { "X-Appwrite-Project": e.APPWRITE_PROJECT } });
       if (!res.ok) throw new Error(`Appwrite ${res.status} reading ${table}`);
       res = new Response(res.body, res);
-      res.headers.set("Cache-Control", `public, max-age=${CACHE_SECONDS}`);
+      res.headers.set("Cache-Control", `public, max-age=${ttl}`);
       this.ctx.waitUntil(cache.put(key, res.clone()));
     }
     return (await res.json()).rows;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ExternalLink, Monitor, Smartphone } from "lucide-react";
+import { ExternalLink, Monitor, Paintbrush, Smartphone } from "lucide-react";
 import { useSite, useStorePath } from "../../context/Site";
 import { list, update } from "../../lib/data";
 import { loadTheme, previewUrl, THEME_IDS, type ThemeInfo } from "../../lib/themes";
@@ -11,7 +11,7 @@ import { Link } from "react-router-dom";
 export default function Themes() {
   const { site, reload } = useSite(); const s = site!;
   const sp = useStorePath();
-  const themes = useAsync(() => Promise.all(THEME_IDS.map(loadTheme)), []);
+  const themes = useAsync(() => Promise.all(THEME_IDS.map(id => loadTheme(id, s.$id))), [s.$id]);
   const products = useAsync(() => list("products", s.$id), [s.$id]);
   const current = themes.data?.find(t => t.id === s.themeId) ?? null;
   const [viewing, setViewing] = useState<string | null>(null);
@@ -49,7 +49,8 @@ export default function Themes() {
   return (
     <>
       <PageHeader title="Themes" subtitle={current ? <>Current theme: <b>{current.name}</b></> : "No theme published yet: your storefront uses your own site's code."}
-        actions={shown && <a href={previewUrl(shown.id, s, page)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium">Open preview <ExternalLink className="size-4" /></a>} />
+        actions={shown && <><a href={previewUrl(shown.id, s, page)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-4 py-2 text-sm font-medium">Open preview <ExternalLink className="size-4" /></a>
+          <Link to={sp(`/channels/online-store/themes/${shown.id}/edit`)} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"><Paintbrush className="size-4" />Customize</Link></>} />
 
       {shown && (
         <Card title={<span className="flex items-center gap-2">{shown.name}{shown.id === s.themeId ? <Badge tone="green">Current</Badge> : <Badge tone="yellow">Previewing</Badge>}</span>}

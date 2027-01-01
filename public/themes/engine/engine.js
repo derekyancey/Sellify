@@ -19,6 +19,11 @@
   var THEME = new URL(root.dataset.themeRoot || "./", location.href);   // folder holding theme.json
   var preview = params.has("page") || params.has("preview") || /\/themes\//.test(location.pathname);
   var state = { theme: null, cfg: null, products: null, cache: {} };
+  // Inside the dashboard's theme editor (same origin, framed) the design arrives by message; see editor.js.
+  var editing = params.has("editor") && window.parent !== window;
+  var paths = null;   // editor only: block object -> its path inside the section
+  var mark = function (n) { var p = paths && paths.get(n); return p ? ' data-e="' + attr(p) + '" data-k="item"' : ""; };
+  var BLANK = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#8d9390" opacity=".35"/><g fill="none" stroke="#fff" stroke-width="2"><rect x="62" y="28" width="36" height="28" rx="3"/><path d="m64 52 10-10 8 8 5-5 9 9"/></g></svg>');
 
   /* ---------------- helpers ---------------- */
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -151,8 +156,16 @@
   }
 
   function block(n, ctx) {
-    if (!n) return "";
+    if (!n || n.hidden) return "";
     if (Array.isArray(n)) return n.map(function (x) { return block(x, ctx); }).join("");
+    var html = blockHTML(n, ctx), p = paths && paths.get(n);
+    if (!p) return html;
+    // Editor: label the block's own element, so the page lays out exactly as it does on the live store.
+    var at = ' data-e="' + attr(p) + '" data-k="' + attr(n.t) + '"';
+    if (n.t === "buy" || n.t === "html" || !/^<[a-z][\w-]*[\s>]/i.test(html)) return '<div class="e-wrap"' + at + ">" + (html || '<span class="e-empty">' + esc(n.t === "variants" ? "Options show here when a product has them" : "Empty " + n.t) + "</span>") + "</div>";
+    return html.replace(/^<[a-z][\w-]*/i, function (m) { return m + at; });
+  }
+  function blockHTML(n, ctx) {
     switch (n.t) {
       case "group": {
         var tag = n.href ? "a" : "div";
@@ -179,21 +192,25 @@
       case "image": {
         var src = n.image, alt = n.alt || "";
         if (n.dynamic === "featured" && ctx.product) { var f = imagesOf(ctx.product)[0]; if (f) { src = f.src; alt = f.alt || ctx.product.title; } }
+        if (!src) { if (!editing) return ""; src = BLANK; }
         var img = '<img src="' + attr(src) + '" alt="' + attr(alt) + '" loading="lazy">';
         return (n.href ? '<a class="media-block' + sizeClass(n) + '" href="' + attr(href(n.href)) + '"' : '<div class="media-block' + sizeClass(n) + '"') + styleOf(n.style) + ">" + img + (n.href ? "</a>" : "</div>");
       }
       case "video":
+        if (!n.video) return editing ? '<div class="media-block' + sizeClass(n) + '"' + styleOf(n.style) + '><img src="' + BLANK + '" alt=""></div>' : "";
         return '<div class="media-block' + sizeClass(n) + '"' + styleOf(n.style) + '><video src="' + attr(n.video) + '" poster="' + attr(n.poster || "") + '" autoplay muted loop playsinline></video></div>';
       case "icon":
-        return '<div class="icon-block"><img src="' + attr(n.src) + '" alt="" loading="lazy"' + styleOf(n.style) + "></div>";
+        if (!n.src && !editing) return "";
+        return '<div class="icon-block"><img src="' + attr(n.src || BLANK) + '" alt="" loading="lazy"' + styleOf(n.style) + "></div>";
       case "logo":
         return '<a class="logo-block" href="' + attr(href("/")) + '"><img src="' + attr(state.theme.logo) + '" alt="' + attr(state.theme.name) + '"></a>';
       case "accordion":
         return '<div class="accordion' + (n.plus ? " accordion--plus" : "") + (n.dividers !== false ? " accordion--dividers" : "") + '"' + styleOf(n.style) + ">" +
           n.items.map(function (it) {
-            return "<details" + (it.open ? " open" : "") + "><summary><span>" + esc(it.title) + "</span>" + icon(n.plus ? "plus" : "caret") + '</summary><div class="details-content">' + block(it.children, ctx) + "</div></details>";
+            return "<details" + mark(it) + (it.open ? " open" : "") + "><summary><span>" + esc(it.title) + "</span>" + icon(n.plus ? "plus" : "caret") + '</summary><div class="details-content">' + block(it.children, ctx) + "</div></details>";
           }).join("") + "</div>";
       case "compare":
+        if (!n.before || !n.after) { if (!editing) return ""; n = { style: n.style, before: n.before || BLANK, after: n.after || BLANK }; }
         return '<div class="compare"' + styleOf(n.style) + ' data-compare><img src="' + attr(n.before) + '" alt="Before"><div class="compare__after"><img src="' + attr(n.after) + '" alt="After"></div><div class="compare__handle" role="slider" tabindex="0" aria-label="Before and after" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div></div>';
       case "jumbo":
         return '<div class="jumbo" data-jumbo' + styleOf(n.style) + "><span>" + esc(n.text) + "</span></div>";
@@ -244,6 +261,7 @@
 
   /* ---------------- sections ---------------- */
   async function section(s, ctx) {
+    if (s.hidden) return "";
     var open = '<section class="sec sec--' + s.type + " " + (s.scheme || "scheme-1") + ' scheme" id="' + attr(s.id) + '"' + styleOf(s.style) + ">";
     switch (s.type) {
       case "hero": {
@@ -251,7 +269,7 @@
           var vis = m.desktop && !m.mobile ? " only-desktop" : m.mobile && !m.desktop ? " only-mobile" : "";
           return '<div class="hero__media' + vis + '">' + (m.video
             ? '<video src="' + attr(m.video) + '" poster="' + attr(m.poster || "") + '" autoplay muted loop playsinline></video>'
-            : '<img src="' + attr(m.image) + '" alt="' + attr(m.alt || "") + '"' + (ctx.first ? "" : ' loading="lazy"') + ">") + "</div>";
+            : '<img src="' + attr(m.image || BLANK) + '" alt="' + attr(m.alt || "") + '"' + (ctx.first ? "" : ' loading="lazy"') + ">") + "</div>";
         }).join("");
         ctx.first = false;
         return open + (s.href ? '<a class="hero__link" href="' + attr(href(s.href)) + '" aria-label="Open"></a>' : "") + '<div class="hero__media-grid">' + media + overlay(s.overlay) + '</div><div class="hero__content page-width"' + styleOf(s.style) + ">" + block(s.content, ctx) + "</div></section>";
@@ -263,23 +281,30 @@
       case "section":
         return open + bgMedia(s.bg) + '<div class="sec__inner' + (s.full ? " full-width" : " page-width") + '">' + block(s.content, ctx) + "</div></section>";
       case "product-list": {
-        var list = [];
-        for (var i = 0; i < (s.products || []).length; i++) { var p = await productByHandle(s.products[i]); if (p) list.push(p); }
+        var list = s.collection ? (await collectionProducts(s.collection)).products.slice(0, s.limit || 12) : [];   // a whole collection, or hand-picked products
+        for (var i = 0; !s.collection && i < (s.products || []).length; i++) { var p = await productByHandle(s.products[i]); if (p) list.push(p); }
         return open + '<div class="page-width">' + (s.header ? block(s.header, ctx) : "") + cardRow(list, s.carousel) + "</div></section>";
       }
       case "collection-list":
         return open + '<div class="page-width"><div class="collections collections--' + s.variant + '">' + s.items.map(function (c) {
-          return '<a class="collection-card"' + styleOf(s.cardStyle) + ' href="' + attr(href(c.href)) + '">' + (c.image ? '<img src="' + attr(c.image) + '" alt="' + attr(c.title) + '" loading="lazy">' : "") +
+          return '<a class="collection-card"' + mark(c) + styleOf(s.cardStyle) + ' href="' + attr(href(c.href)) + '">' + (c.image ? '<img src="' + attr(c.image) + '" alt="' + attr(c.title) + '" loading="lazy">' : "") +
             (c.showTitle !== false && !c.image ? "<span>" + esc(c.title) + "</span>" : '<span class="visually-hidden">' + esc(c.title) + "</span>") + "</a>";
         }).join("") + "</div></div></section>";
       case "layered-slideshow":
         return open + '<div class="page-width"><div class="layered" data-layered>' + s.slides.map(function (sl, i) {
-          return '<div class="layered__slide' + (i === 0 ? " is-active" : "") + '" data-i="' + i + '">' + bgMedia(sl.bg) + '<div class="layered__shade"></div><div class="layered__content">' + block(sl.content, ctx) + '</div><button type="button" class="layered__tab" aria-label="Show slide ' + (i + 1) + '">' + icon("plus") + "</button></div>";
+          return '<div' + mark(sl) + ' class="layered__slide' + (i === 0 ? " is-active" : "") + '" data-i="' + i + '">' + bgMedia(sl.bg) + '<div class="layered__shade"></div><div class="layered__content">' + block(sl.content, ctx) + '</div><button type="button" class="layered__tab" aria-label="Show slide ' + (i + 1) + '">' + icon("plus") + "</button></div>";
         }).join("") + "</div></div></section>";
       case "blog-posts":
-        return open + '<div class="page-width">' + (s.header ? block(s.header, ctx) : "") + '<div class="posts">' + s.posts.map(function (p) {
+        var posts = s.posts || [];
+        if (s.blog && hasStore()) {   // the newest posts of a blog, instead of a fixed list
+          var bl = await Yancey.blog(s.blog).catch(function () { return null; });
+          if (bl && bl.articles.length) posts = bl.articles.slice(0, s.limit || 3).map(function (a) {
+            return { title: a.title, image: a.imageUrl, href: "/blogs/" + a.blogHandle + "/" + a.handle, meta: [a.publishedAt && fmtDate(a.publishedAt), a.author].filter(Boolean) };
+          });
+        }
+        return open + '<div class="page-width">' + (s.header ? block(s.header, ctx) : "") + '<div class="posts">' + posts.map(function (p) {
           var link = href(p.href);
-          return '<a class="post" href="' + attr(link) + '">' + (p.image ? '<img src="' + attr(p.image) + '" alt="" loading="lazy">' : "") + "<h3>" + esc(p.title) + '</h3><p class="post__meta">' + esc(p.meta.join(" | ")) + "</p></a>";
+          return '<a class="post"' + mark(p) + ' href="' + attr(link) + '">' + (p.image ? '<img src="' + attr(p.image) + '" alt="" loading="lazy">' : "") + "<h3>" + esc(p.title) + '</h3><p class="post__meta">' + esc((p.meta || []).join(" | ")) + "</p></a>";
         }).join("") + "</div></div></section>";
       case "main-product":
         return open + mainProduct(s, ctx) + "</section>";
@@ -291,12 +316,12 @@
       }
       case "slideshow":
         return open + '<div class="slideshow" data-slideshow>' + s.slides.map(function (sl, i) {
-          return '<div class="slideshow__slide' + (i === 0 ? " is-active" : "") + '">' + bgMedia(sl.bg) + '<div class="page-width slideshow__content">' + block(sl.content, ctx) + "</div></div>";
+          return '<div' + mark(sl) + ' class="slideshow__slide' + (i === 0 ? " is-active" : "") + '">' + bgMedia(sl.bg) + '<div class="page-width slideshow__content">' + block(sl.content, ctx) + "</div></div>";
         }).join("") + (s.slides.length > 1 ? '<div class="slideshow__nav"><button type="button" data-dir="-1">' + icon("prev") + '</button><button type="button" data-dir="1">' + icon("next") + "</button></div>" : "") + "</div></section>";
       case "media-with-content":
         return open + '<div class="page-width mwc mwc--' + (s.mediaPosition || "left") + '"><div class="mwc__media">' + bgMedia(s.media) + '</div><div class="mwc__content">' + block(s.content, ctx) + "</div></div></section>";
       case "custom":
-        return s.html;   // the merchant's own section markup, with its own styles
+        return s.html || "";   // the merchant's own section markup, with its own styles
       case "collection":
         return open + await collectionPage(ctx.collection) + "</section>";
       default:
@@ -400,8 +425,10 @@
     if (name === "cart") renderCart();
     if (name === "search") setTimeout(function () { var i = document.querySelector("[data-search]"); if (i) i.focus(); }, 50);
   }
-  function wire(ctx) {
+  /** Document-level behaviour: once per page. `state.ctx` is the page being shown. */
+  function wire() {
     document.addEventListener("click", async function (e) {
+      var ctx = state.ctx;
       var t = e.target.closest("button, a, summary");
       if (!t) return;
       if (t.dataset.open) { e.preventDefault(); openDrawer(t.dataset.open); return; }
@@ -484,12 +511,15 @@
     });
 
     // header turns solid once you scroll past the hero
-    var hdr = document.querySelector(".site-header");
-    var onScroll = function () { hdr.classList.toggle("is-scrolled", scrollY > 40); };
     addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  }
+  function onScroll() { var hdr = document.querySelector(".site-header"); if (hdr) hdr.classList.toggle("is-scrolled", scrollY > 40); }
+  var videoWatch;
+  /** Behaviour of the elements inside `root`: the whole page, or one section the editor just redrew. */
+  function enhance(root) {
 
     // before / after sliders (theme blocks and the merchant's own "ritual-ba" section)
-    document.querySelectorAll("[data-compare], .ritual-ba__stage").forEach(function (stage) {
+    root.querySelectorAll("[data-compare], .ritual-ba__stage").forEach(function (stage) {
       var after = stage.querySelector(".compare__after, .ritual-ba__after"), handle = stage.querySelector(".compare__handle, .ritual-ba__handle"), divider = stage.querySelector(".ritual-ba__divider");
       if (!after || !handle) return;
       var drag = false;
@@ -506,7 +536,7 @@
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); set(r.left + r.width * (cur + (e.key === "ArrowLeft" ? -2 : 2)) / 100); }
       });
     });
-    document.querySelectorAll(".ritual-ba__nav-item").forEach(function (item, i, all) {
+    root.querySelectorAll(".ritual-ba__nav-item").forEach(function (item, i, all) {
       item.addEventListener("click", function () {
         var sec = item.closest(".claude-b4-after, section") || document;
         sec.querySelectorAll(".ritual-ba__comparison").forEach(function (c, j) { c.classList.toggle("active", j === i); });
@@ -514,21 +544,21 @@
       });
     });
     // the merchant's AI "definition panel" blocks
-    document.querySelectorAll("[class*='ai-definition-panel-'][class$='__term'], [class*='__term'][class*='ai-definition-panel-']").forEach(function (term) {
-      var root = term.parentNode, def = root.querySelector("[class*='__definition']"), ic = root.querySelector("[class*='__icon']");
+    root.querySelectorAll("[class*='ai-definition-panel-'][class$='__term'], [class*='__term'][class*='ai-definition-panel-']").forEach(function (term) {
+      var box = term.parentNode, def = box.querySelector("[class*='__definition']"), ic = box.querySelector("[class*='__icon']");
       var toggle = function () { var on = !def.classList.contains("expanded"); def.classList.toggle("expanded", on); if (ic) ic.classList.toggle("rotated", on); term.setAttribute("aria-expanded", on); };
       term.addEventListener("click", toggle);
       term.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
     });
     // big headline that fills its width
-    document.querySelectorAll("[data-jumbo]").forEach(function (j) {
+    root.querySelectorAll("[data-jumbo]").forEach(function (j) {
       var span = j.firstChild, fit = function () { span.style.fontSize = "100px"; span.style.fontSize = Math.max(24, (100 * j.clientWidth) / Math.max(1, span.scrollWidth)) + "px"; };
       fit(); addEventListener("resize", fit);
     });
     // autoplay hero videos only when visible
     if ("IntersectionObserver" in window) {
-      var io = new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) en.target.play && en.target.play().catch(function () {}); else en.target.pause && en.target.pause(); }); });
-      document.querySelectorAll("video[autoplay]").forEach(function (v) { io.observe(v); });
+      var io = videoWatch = videoWatch || new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) en.target.play && en.target.play().catch(function () {}); else en.target.pause && en.target.pause(); }); });
+      root.querySelectorAll("video[autoplay]").forEach(function (v) { io.observe(v); });
     }
   }
 
@@ -741,28 +771,35 @@
 
   /* ---------------- boot ---------------- */
   async function templateFor(name) {
+    if (editing) return state.tpl;
+    if (state.designs[name]) return state.designs[name];
     try { return await getJSON(new URL("templates/" + name + ".json", THEME)); }
-    catch (e) { if (name.indexOf("product.") === 0) return getJSON(new URL("templates/product.json", THEME)); throw e; }
+    catch (e) { if (name.indexOf("product.") === 0) return state.designs.product || getJSON(new URL("templates/product.json", THEME)); throw e; }
+  }
+  /** What the merchant published in the theme editor: { theme, index, product, ... }. The store's own domain gets
+   *  these in theme.json and templates/*.json from its Worker; previews and plain static hosting read them here. */
+  async function publishedDesigns(cfg, themeId) {
+    var out = {};
+    if (!cfg.project || !cfg.site || !/^https?:/.test(cfg.endpoint || "")) return out;
+    var q = [{ method: "equal", attribute: "siteId", values: [cfg.site] }, { method: "equal", attribute: "themeId", values: [themeId] }, { method: "limit", values: [200] }]
+      .map(function (x, i) { return "queries[" + i + "]=" + encodeURIComponent(JSON.stringify(x)); }).join("&");
+    try {
+      var res = await fetch(cfg.endpoint + "/tablesdb/yancey/tables/themes/rows?" + q, { headers: { "X-Appwrite-Project": cfg.project } });
+      if (res.ok) (await res.json()).rows.forEach(function (r) { try { out[r.name] = JSON.parse(r.data); } catch (e) { /* keep the theme's own file */ } });
+    } catch (e) { /* offline: the theme's own files */ }
+    return out;
   }
   function notice(msg) { return '<div class="page-width notice">' + msg + "</div>"; }
 
-  async function boot() {
-    var theme = state.theme = await getJSON(new URL("theme.json", THEME));
-    var store = await getJSON(new URL("store.json", THEME)).catch(function () { return {}; });
-    var cfg = state.cfg = {
-      endpoint: params.get("endpoint") || store.endpoint, project: params.get("project") || store.project, site: params.get("site") || store.site,
-      currency: store.currency || "USD", basePath: store.basePath || "/", yancey: params.get("yancey") || store.yancey || new URL("../../yancey.js", me.src).href,
-      successUrl: store.successUrl,
-    };
-    if (store.tracking) loadScript(new URL("tracking.js", me.src).href).catch(function () {});
-    applyTheme(theme);
-    if (cfg.project && cfg.site) await loadScript(cfg.yancey, { endpoint: cfg.endpoint, project: cfg.project, site: cfg.site, successUrl: cfg.successUrl }).catch(function () {});
-
-    var path = route(), ctx = { first: true }, tpl, title = theme.name, desc = null;
+  // Stands in while a product template is edited before any product uses it.
+  var SAMPLE = { $id: "sample", handle: "sample", title: "Sample product", price: 29, compareAtPrice: 39, tags: [], variants: [], images: [{ src: BLANK }], description: "<p>Your product’s description shows here.</p>" };
+  /** Loads what a path shows. Returns { type, tpl, title, desc }, or null when the visitor is being redirected. */
+  async function resolve(path, ctx) {
+    var theme = state.theme, tpl, title = theme.name, desc = null;
     var r = shopifyRoute(path);
     var page = function (html, t) { tpl = { sections: [] }; ctx.html = html; title = t + " – " + theme.name; };
     if (r.type === "product") {
-      ctx.product = await productByHandle(r.handle);
+      ctx.product = await productByHandle(r.handle) || (editing ? SAMPLE : null);
       if (!ctx.product) await notFound(path, ctx);
       else {
         var suffix = params.get("template") || ctx.product.templateSuffix;
@@ -802,28 +839,112 @@
     } else {
       await notFound(path, ctx);
     }
-    if (state.redirecting) return;
-    tpl = tpl || { sections: [] };
-    if (desc) setMeta("description", desc);
-    document.title = title;
+    if (state.redirecting) return null;
+    return { type: r.type, tpl: tpl || { sections: [] }, title: title, desc: desc };
+  }
+  function isTransparent(tpl) {
+    var first = (tpl.sections || []).filter(function (x) { return !x.hidden; })[0], h = state.theme.header;
+    return !!(first && first.type === "hero" && h && h.transparentOverHero);
+  }
+
+  async function boot() {
+    var themeId = THEME.pathname.split("/").filter(Boolean).pop() || "";
+    var files = await Promise.all([getJSON(new URL("theme.json", THEME)), getJSON(new URL("store.json", THEME)).catch(function () { return {}; })]);
+    var store = files[1];
+    var cfg = state.cfg = {
+      endpoint: params.get("endpoint") || store.endpoint, project: params.get("project") || store.project, site: params.get("site") || store.site,
+      currency: store.currency || "USD", basePath: store.basePath || "/", yancey: params.get("yancey") || store.yancey || new URL("../../yancey.js", me.src).href,
+      successUrl: store.successUrl,
+    };
+    if (store.tracking && !editing) loadScript(new URL("tracking.js", me.src).href).catch(function () {});
+    if (editing) {
+      if (cfg.project && cfg.site) await loadScript(cfg.yancey, { endpoint: cfg.endpoint, project: cfg.project, site: cfg.site }).catch(function () {});
+      window.__themeEditor = { state: state, paint: paint };
+      return loadScript(new URL("editor.js", me.src).href);
+    }
+    state.designs = await publishedDesigns(cfg, store.theme || themeId);
+    var theme = state.theme = state.designs.theme || files[0];
+    applyTheme(theme);
+    if (cfg.project && cfg.site) await loadScript(cfg.yancey, { endpoint: cfg.endpoint, project: cfg.project, site: cfg.site, successUrl: cfg.successUrl }).catch(function () {});
+
+    var path = route(), ctx = state.ctx = { first: true }, page = await resolve(path, ctx);
+    if (!page) return;
+    var tpl = page.tpl;
+    if (page.desc) setMeta("description", page.desc);
+    document.title = page.title;
     var html = "";
     for (var i = 0; i < tpl.sections.length; i++) html += await section(tpl.sections[i], ctx);
-    var transparent = tpl.sections[0] && tpl.sections[0].type === "hero" && theme.header && theme.header.transparentOverHero;
     var app = document.getElementById("app");
-    app.innerHTML = header(transparent) + "<main id=\"main\">" + (ctx.missing ? notice(ctx.missing) : ctx.html ? '<section class="sec scheme-1 scheme">' + ctx.html + "</section>" : html) + "</main>" + footer() + cartDrawer();
+    app.innerHTML = header(isTransparent(tpl)) + "<main id=\"main\">" + (ctx.missing ? notice(ctx.missing) : ctx.html ? '<section class="sec scheme-1 scheme">' + ctx.html + "</section>" : html) + "</main>" + footer() + cartDrawer();
     if (!hasStore()) app.insertAdjacentHTML("afterbegin", '<div class="preview-bar">Preview without store data: open it from Sellify (Online store → Themes) to see your products.</div>');
-    wire(ctx);
+    wire();
+    enhance(document);
     renderCart();
-    window.__mbPage = { type: r.type, product: ctx.product, ctx: ctx };
+    window.__mbPage = { type: page.type, product: ctx.product, ctx: ctx };
     window.dispatchEvent(new CustomEvent("mb:page", { detail: window.__mbPage }));
-    if (r.type === "cart") openDrawer("cart");
+    if (page.type === "cart") openDrawer("cart");
     if (ctx.account) accountPage(document.querySelector("[data-account]"));
     document.body.classList.add("is-ready");
   }
 
+  /* ---------------- theme editor: draw the design the dashboard sends, redrawing only what changed ---------------- */
+  var drawn = {};   // section id -> { html, el }
+  async function paint(msg) {
+    state.theme = msg.theme; state.tpl = msg.template;
+    if (msg.products) state.products = msg.products;
+    applyTheme(msg.theme);
+    var ctx = state.ctx = { first: false }, page = await resolve(msg.page, ctx), app = document.getElementById("app");
+    if (!document.getElementById("main")) { app.innerHTML = '<header class="site-header"></header><main id="main"></main><footer class="site-footer"></footer>' + cartDrawer(); wire(); enhance(document); }
+    swap(".site-header", header(isTransparent(page.tpl))); swap(".site-footer", footer());
+    onScroll();
+    var main = document.getElementById("main"), fixed = ctx.missing ? notice(ctx.missing) : ctx.html ? '<section class="sec scheme-1 scheme">' + ctx.html + "</section>" : null;
+    var next = {}, els = [];
+    if (fixed !== null || page.tpl !== msg.template) {   // a page without a design of its own: shown, not editable
+      var out = fixed || "";
+      for (var k = 0; fixed === null && k < page.tpl.sections.length; k++) out += await section(page.tpl.sections[k], ctx);
+      next["*"] = piece("*", out); els.push(next["*"].el);
+    } else for (var i = 0; i < page.tpl.sections.length; i++) {
+      var s = page.tpl.sections[i], html;
+      paths = new Map(); walk(s, "");
+      ctx.pickerShown = false;
+      try { html = await section(s, ctx); } finally { paths = null; }
+      var key = s.id in next ? s.id + "#" + i : s.id;
+      next[key] = piece(key, html);
+      next[key].el.dataset.sw = i; next[key].el.dataset.type = s.type;
+      els.push(next[key].el);
+    }
+    drawn = next;
+    els.forEach(function (el, n) { if (main.children[n] !== el) main.insertBefore(el, main.children[n] || null); });
+    while (main.children.length > els.length) main.lastChild.remove();
+    main.classList.toggle("is-empty", !els.length);
+    document.body.classList.add("is-ready");
+    renderCart();
+  }
+  function piece(key, html) {
+    if (drawn[key] && drawn[key].html === html) return drawn[key];
+    var el = (drawn[key] && drawn[key].el) || document.createElement("div");
+    el.innerHTML = html; requestAnimationFrame(function () { enhance(el); });
+    return { html: html, el: el };
+  }
+  function swap(sel, html) {
+    var el = document.querySelector(sel);
+    if (el.__html === html) return;
+    el.insertAdjacentHTML("afterend", html);
+    el.nextElementSibling.__html = html; el.remove();
+  }
+  function walk(n, path) {
+    Object.keys(n).forEach(function (k) {
+      var v = n[k];
+      if (!v || typeof v !== "object") return;
+      var p = path ? path + "." + k : k;
+      if (!Array.isArray(v)) paths.set(v, p);
+      walk(v, p);
+    });
+  }
+
   function applyTheme(t) {
     var css = [], f = t.fonts || {};
-    if (f.googleFontsUrl) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = f.googleFontsUrl; document.head.appendChild(l); }
+    if (f.googleFontsUrl) { var l = headTag("link", "theme-fonts"); l.rel = "stylesheet"; if (l.getAttribute("href") !== f.googleFontsUrl) l.href = f.googleFontsUrl; }
     css.push(":root{--font-body--family:" + f.body + ";--font-heading--family:" + f.heading + ";--font-subheading--family:" + (f.subheading || f.heading) + ";--font-accent--family:" + (f.accent || f.body) + ";" +
       Object.keys(t.type || {}).map(function (k) { return "--size-" + k + ":" + t.type[k] + "px"; }).join(";") + "}");
     Object.keys(t.schemes || {}).forEach(function (k) {
@@ -833,8 +954,13 @@
         ";--btn2-bg:" + (s.secondaryButtonBackground || "transparent") + ";--btn2-fg:" + (s.secondaryButtonText || s.foreground) + ";--btn-border:" + (s.buttonBorder || s.buttonBackground) + "}");
     });
     if (t.css) css.push(t.css);
-    var st = document.createElement("style"); st.textContent = css.join("\n"); document.head.appendChild(st);
-    if (t.favicon) { var ic = document.createElement("link"); ic.rel = "icon"; ic.href = t.favicon; document.head.appendChild(ic); }
+    headTag("style", "theme-css").textContent = css.join("\n");
+    if (t.favicon) { var ic = headTag("link", "theme-icon"); ic.rel = "icon"; ic.href = t.favicon; }
+  }
+  function headTag(tag, id) {
+    var el = document.getElementById(id);
+    if (!el) { el = document.createElement(tag); el.id = id; document.head.appendChild(el); }
+    return el;
   }
   function rgb(c) {
     c = String(c || "#000").trim();
