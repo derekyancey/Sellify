@@ -366,6 +366,11 @@
    "header": []
   },
   {
+   "id": "lunar_waitlist",
+   "type": "custom",
+   "html": "<div class=\"landing landing--band\"><section class=\"landing-hero\"><h2>Lunar Studio is a whole edit suite for Mac</h2><p class=\"lead\">Edit, grade, composite and mix in one app. Join the waitlist and we'll email you when the free beta is ready.</p><form class=\"waitlist\" data-waitlist=\"lunar-studio\"><label for=\"waitlist-email\">Your email</label><div class=\"free-form__row\"><input id=\"waitlist-email\" type=\"email\" name=\"email\" required autocomplete=\"email\" placeholder=\"you@example.com\"><button type=\"submit\">Join the waitlist</button></div><div class=\"trap\" aria-hidden=\"true\"><label>Website <input type=\"text\" name=\"website\" tabindex=\"-1\" autocomplete=\"off\"></label></div><p class=\"free-form__err\" role=\"alert\"></p><p class=\"fine\">You'll get Lunar Studio updates and MoonBear news. Unsubscribe any time.</p></form><p class=\"more\"><a href=\"/pages/lunar-studio\">See what Lunar Studio does</a></p></section></div>"
+  },
+  {
    "id": "collection_list_piLnya",
    "scheme": "scheme-5",
    "type": "collection-list",

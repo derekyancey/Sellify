@@ -521,3 +521,13 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
   .landing-rows > div, .landing-two { grid-template-columns: minmax(0, 1fr); }
   .landing-two { gap: 40px; }
 }
+/* The same look as a band on another page, such as the homepage. */
+.landing--band { width: 100%; }
+.landing--band .landing-hero { min-height: 560px; }
+.landing--band h2 { font-size: clamp(36px, 5vw, 64px); line-height: 1; letter-spacing: -.04em; max-width: 12ch; margin-bottom: 20px; }
+.landing--band .more { margin: 20px 0 0; }
+.landing--band .landing-hero::before { width: min(460px, 92vw); right: -40px; }
+@media (max-width: 749px) {
+  .landing--band .landing-hero { min-height: 0; padding-top: 64px !important; }
+  .landing--band .landing-hero::before { width: 50vw; right: -32vw; top: calc(25vw + 16px); }
+}

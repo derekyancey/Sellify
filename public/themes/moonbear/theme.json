@@ -48,6 +48,7 @@
         { "title": "SALE", "href": "/collections/sale" },
         { "title": "Free", "href": "/collections/free" },
         { "title": "Fonts", "href": "/collections/fonts" } ] },
+      { "title": "Lunar Studio", "href": "/pages/lunar-studio" },
       { "title": "Contact", "href": "/pages/contact" }
     ]
   },
