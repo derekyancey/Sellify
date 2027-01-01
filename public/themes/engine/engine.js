@@ -647,6 +647,22 @@
   }
 
   /* ---------------- customer account: sign in with an emailed code, then orders and downloads ---------------- */
+  /* The payment-return address (/account?checkout=… or ?token=&PayerID=) opens the buyer's downloads, so ad and analytics
+     tags must never see it. On those pages tracking.js loads only once the address bar has been cleaned; the original
+     query is kept in this tab's history entry, so reloading still shows the order. */
+  function isReturn(search) { var q = new URLSearchParams(search); return !!q.get("checkout") || !!(q.get("token") && q.get("PayerID") !== null); }
+  function returnQuery() {
+    if (isReturn(location.search)) return location.search;
+    return route() === "/account" && history.state && history.state.mbReturn || "";
+  }
+  function loadTracking() { if (state.cfg && state.cfg.tracking) loadScript(new URL("tracking.js", me.src).href).catch(function () {}); }
+  // Download links carry a signed token: keep clicks on them away from the tags' automatic link tracking. The link still opens.
+  ["mousedown", "mouseup", "click", "auxclick"].forEach(function (type) {
+    window.addEventListener(type, function (e) {
+      if (e.target.closest && e.target.closest('a[href*="/download?token="]')) e.stopImmediatePropagation();
+    }, true);
+  });
+
   function accountPage(el) {
     if (!el) return;
     if (!hasStore() || !Yancey.account) { el.innerHTML = '<h1 class="collection__title">Account</h1><p>Accounts are available on the live store.</p>'; return; }
@@ -764,10 +780,16 @@
           return it.bundle ? line.replace(/<\/li>$/, bundleFiles(it.bundle, "account") + "</li>").replace("<li>", '<li class="account__bundle">') : line;
         }).join("") + "</ul></div>";
     }
+    var ret = returnQuery();
+    if (ret && ret !== location.search) history.replaceState(history.state, "", location.pathname + ret);   // a reload: put it back for handleReturn
     var qs = new URLSearchParams(location.search), back = qs.get("checkout") && qs.get("checkout") !== "success" ? qs.get("checkout") : null;
     if (back || (qs.get("token") && qs.get("PayerID") !== null)) {
       // Confirms a PayPal payment and clears the cart, then shows what was bought.
-      Yancey.handleReturn().catch(function () { return null; }).then(function (r) { var id = back || (r && r.orderId); if (id) thanks(id); else emailStep(); });
+      var confirmed = Yancey.handleReturn();   // reads the address right away, so it can be cleaned now
+      window.__mbReturn = ret;
+      history.replaceState({ mbReturn: ret }, "", location.pathname);
+      loadTracking();
+      confirmed.catch(function () { return null; }).then(function (r) { var id = back || (r && r.orderId); if (id) thanks(id); else emailStep(); });
       return;
     }
     A.get().then(function (u) { if (u) ordersStep(); else emailStep(); }).catch(function () { emailStep(); });
@@ -858,9 +880,9 @@
     var cfg = state.cfg = {
       endpoint: params.get("endpoint") || store.endpoint, project: params.get("project") || store.project, site: params.get("site") || store.site,
       currency: store.currency || "USD", basePath: store.basePath || "/", yancey: params.get("yancey") || store.yancey || new URL("../../yancey.js", me.src).href,
-      successUrl: store.successUrl,
+      successUrl: store.successUrl, tracking: store.tracking,
     };
-    if (store.tracking && !editing) loadScript(new URL("tracking.js", me.src).href).catch(function () {});
+    if (!editing && !returnQuery()) loadTracking();   // otherwise accountPage loads it, after cleaning the address
     if (editing) {
       if (cfg.project && cfg.site) await loadScript(cfg.yancey, { endpoint: cfg.endpoint, project: cfg.project, site: cfg.site }).catch(function () {});
       window.__themeEditor = { state: state, paint: paint };

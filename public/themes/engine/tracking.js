@@ -95,7 +95,7 @@
   function remind(key, id) { try { localStorage.setItem(key, JSON.stringify(list(key).concat([id]).slice(-20))); } catch (e) {} }
 
   function paidHere(id) {
-    var q = new URLSearchParams(location.search);
+    var q = new URLSearchParams(window.__mbReturn || location.search);   // the theme removes it from the address
     return list("mb_started").indexOf(id) !== -1 || !!(q.get("token") && q.get("PayerID") !== null) || /^https:\/\/checkout\.stripe\.com(\/|$)/.test(document.referrer);
   }
 
