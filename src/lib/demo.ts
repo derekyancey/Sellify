@@ -1,4 +1,4 @@
-import type { Campaign, Checkout, Collection, Customer, Discount, Download, EmailTemplate, Order, Product, Site } from "./types";
+import type { Article, Keyword, Page, Campaign, Checkout, Collection, Customer, Discount, Download, EmailTemplate, Order, Product, Site } from "./types";
 import { starterTemplate } from "./emailStarter";
 
 // Deterministic pseudo-random so demo numbers stay stable between reloads.
@@ -93,7 +93,25 @@ export function buildDemo() {
       items: [{ productId: p.$id, title: p.title, quantity: 1, price: 0 }], financialStatus: "paid", fulfillmentStatus: "fulfilled", paymentProvider: "free" });
     if (i % 2) downloads.push({ $id: id(), $createdAt: at, siteId: "site_coffee", orderId, productId: p.$id, customerEmail: email, downloadCount: i % 6 === 1 ? 0 : 1 + (i % 3), maxDownloads: 5, createdAt: at, lastDownloadAt: at });
   }
-  return { downloads, sites, products, customers, orders, collections, discounts, templates, campaigns, checkouts, segments: [] };
+  // Pages and posts, with the kinds of problems the SEO page looks for.
+  const C = "site_coffee", txt = (s: string) => `<p>${s}</p>`;
+  const pages: Page[] = [
+    { $id: "pg_about", $createdAt: ago(90), siteId: C, handle: "about", title: "About us", published: true, seoDescription: "Small-batch coffee, freshly roasted and shipped to your door.",
+      bodyHtml: txt("We roast coffee in small batches and ship it the same day. Every bag lists the farm, the harvest and the roast date, so you know what you're drinking.") },
+    { $id: "pg_shipping", $createdAt: ago(80), siteId: C, handle: "shipping", title: "Shipping", published: true, seoDescription: "Small-batch coffee, freshly roasted and shipped to your door.", bodyHtml: txt("Orders ship within one day.") },
+    { $id: "pg_wholesale", $createdAt: ago(5), siteId: C, handle: "wholesale", title: "Wholesale", published: false, bodyHtml: txt("Coming soon.") },
+  ];
+  const articles: Article[] = [
+    { $id: "ar_brew", $createdAt: ago(40), siteId: C, blogHandle: "news", blogTitle: "Journal", handle: "how-to-brew-pour-over-coffee", title: "How to brew pour over coffee", published: true, publishedAt: ago(40), author: "Northline",
+      seoTitle: "How to Brew Pour Over Coffee: Ratio, Grind and Timing Step by Step", seoDescription: "Learn how to brew pour over coffee at home: the right ratio, grind size and timing, with a simple recipe you can repeat every morning.",
+      bodyHtml: `<h2>What you need</h2>${txt("A dripper, a filter, a kettle and fresh coffee. Our <a href='/products/pour-over-kit'>pour over kit</a> has it all.")}<h2>The recipe</h2>${txt("Use 20 g of coffee and 320 g of water just off the boil. Pour in circles and aim for three minutes.")}` },
+    { $id: "ar_roast", $createdAt: ago(20), siteId: C, blogHandle: "news", blogTitle: "Journal", handle: "light-vs-dark-roast", title: "Light vs dark roast", published: true, publishedAt: ago(20), bodyHtml: txt("Light roasts taste brighter. Dark roasts taste fuller.") },
+  ];
+  const keywords: Keyword[] = [
+    { $id: "kw_1", $createdAt: ago(9), siteId: C, keyword: "pour over kit", path: "/products/pour-over-kit", intent: "transactional", volume: 5400, difficulty: 34 },
+    { $id: "kw_2", $createdAt: ago(9), siteId: C, keyword: "how to brew pour over coffee", path: "/blogs/news/how-to-brew-pour-over-coffee", intent: "informational", volume: 8100, difficulty: 41 },
+  ];
+  return { pages, articles, keywords, downloads, sites, products, customers, orders, collections, discounts, templates, campaigns, checkouts, segments: [] };
 }
 
 /* ---------- Mock responses for the Python "site-ops" function in demo mode ---------- */
@@ -132,7 +150,7 @@ export function demoOps(path: string, body: any): any {
         payouts: [{ id: "po_1", amount: 1300, currency: "USD", status: "paid", arrival: ago(3).slice(0, 10) }, { id: "po_2", amount: 1300, currency: "USD", status: "in_transit", arrival: ago(-1).slice(0, 10) }] },
       paypal: { balances: [{ currency: "USD", available: 402.75, total: 402.75 }], period: { USD: { gross: 830, fees: 29.1, refunds: 0, net: 800.9 } } } };
     case "/payments/refund": return { ok: true, refundId: "re_demo", status: "succeeded" };
-    case "/health": return { ok: true, integrations: { cloudflare: true, hosting: true, google: true, googleOAuth: true, stripe: true, paypal: true, email: true }, serviceAccountEmail: "yancey@your-project.iam.gserviceaccount.com" };
+    case "/health": return { ok: true, integrations: { cloudflare: true, hosting: true, google: true, googleOAuth: true, stripe: true, paypal: true, email: true, seoData: true }, serviceAccountEmail: "yancey@your-project.iam.gserviceaccount.com" };
     case "/cloudflare/zone": return { id: body.zoneId, name: domain, status: "active", name_servers: ["ada.ns.cloudflare.com", "rob.ns.cloudflare.com"], original_name_servers: ["dns1.registrar-servers.com", "dns2.registrar-servers.com"], plan: { name: "Free Website" } };
     case "/cloudflare/zones/find": return { zones: [] };
     case "/cloudflare/zones/create": return { zone: { id: "demo-zone-" + id().slice(0, 6), status: "pending", name_servers: ["ada.ns.cloudflare.com", "rob.ns.cloudflare.com"] } };
@@ -181,6 +199,22 @@ export function demoOps(path: string, body: any): any {
     };
     case "/google/gsc/sitemaps": return { sitemaps: [{ path: `https://${domain}/sitemap.xml`, lastSubmitted: ago(10), isPending: false, errors: 0, warnings: 1 }] };
     case "/google/gsc/submit-sitemap": return { ok: true };
+    case "/google/gsc/keywords": return { rows: [
+      { query: "pour over kit", page: `https://${domain}/products/pour-over-kit`, clicks: 120, impressions: 11200, position: 14.5 },
+      { query: "pour over kit", page: `https://${domain}/blogs/news/how-to-brew-pour-over-coffee`, clicks: 14, impressions: 2100, position: 22.1 },
+      { query: "buy ethiopia yirgacheffe beans", page: `https://${domain}/products/ethiopia-yirgacheffe`, clicks: 244, impressions: 5300, position: 4.1 },
+      { query: "cold brew coffee pack", page: `https://${domain}/products/cold-brew-pack`, clicks: 190, impressions: 7800, position: 9.8 },
+      { query: "best light roast coffee", page: `https://${domain}/blogs/news/light-vs-dark-roast`, clicks: 31, impressions: 3900, position: 11.6 },
+      { query: "how long to brew pour over", page: `https://${domain}/blogs/news/how-to-brew-pour-over-coffee`, clicks: 88, impressions: 4600, position: 7.2 },
+      { query: domain.split(".")[0], page: `https://${domain}/`, clicks: 610, impressions: 1400, position: 1.1 }] };
+    case "/seo/rankings": return { cost: 0.03, keywords: (body.keywords as string[]).map((keyword, n) => {
+      const sites = ["bluebarrel-demo.example", "brewguide-demo.example", "dailygrind-demo.example", "beanmarket-demo.example", "roastweekly-demo.example"];
+      const results = sites.map((_, i) => { const d = i === 3 && n % 2 === 0 ? domain : sites[(i + n) % 5]; return { position: i + 1, domain: d, title: `${keyword} (sample result)`, url: `https://${d}/${keyword.replace(/ /g, "-")}` }; });
+      return { keyword, position: n % 2 === 0 ? 4 : null, rankUrl: null, results, volume: 900 + n * 700, difficulty: 20 + n * 7, cpc: 1.2 };
+    }) };
+    case "/seo/ideas": case "/seo/competitor-keywords": return { domain, cost: 0.02, keywords: ([["buy coffee beans online", "transactional", 12100], ["best coffee subscription", "commercial", 9900], ["how to store coffee beans", "informational", 6600], ["pour over vs french press", "commercial", 2900], ["coffee gift set", "transactional", 8100], ["what is single origin coffee", "informational", 1900]] as const)
+      .map(([keyword, intent, volume], i) => ({ keyword, intent, volume, difficulty: 25 + i * 6, cpc: 1.4, position: i + 2, url: `https://${domain}/${keyword.replace(/ /g, "-")}`, traffic: volume / 20 })) };
+    case "/seo/competitors": return { cost: 0.02, competitors: [{ domain: "bluebarrel-demo.example", shared: 41, position: 12.4 }, { domain: "dailygrind-demo.example", shared: 28, position: 17.9 }] };
     case "/seo/crawl": return demoCrawl(domain);
     case "/urls/scan": {
       const urls = [

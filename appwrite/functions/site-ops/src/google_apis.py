@@ -134,6 +134,14 @@ def gsc_report(prop, days):
     }
 
 
+def gsc_keywords(prop, days):
+    """Which searches show which page: one row per (query, page), most-shown first."""
+    end = dt.date.today()
+    rows = _post(_gsc_url(prop, "/searchAnalytics/query"), {"startDate": (end - dt.timedelta(days=days)).isoformat(), "endDate": end.isoformat(),
+                                                            "dimensions": ["query", "page"], "rowLimit": 2000}).get("rows", [])
+    return {"rows": [{"query": r["keys"][0], "page": r["keys"][1], "clicks": r["clicks"], "impressions": r["impressions"], "position": r["position"]} for r in rows]}
+
+
 def gsc_sitemaps(prop):
     r = session().get(_gsc_url(prop, "/sitemaps"), timeout=20)
     if not r.ok:

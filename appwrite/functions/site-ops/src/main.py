@@ -7,9 +7,10 @@ Routes (all POST with a JSON body, called via functions.createExecution from the
   /cloudflare/dns/list | /cloudflare/dns/create | /cloudflare/dns/update | /cloudflare/dns/delete
   /cloudflare/purge | /cloudflare/connect-hosting
   /hosting/sites | /hosting/site | /hosting/deployments | /hosting/redeploy      (Appwrite Sites)
-  /google/ga4 | /google/gsc | /google/gsc/sitemaps | /google/gsc/submit-sitemap   (pass siteId to use that store's Google account)
+  /google/ga4 | /google/gsc | /google/gsc/keywords | /google/gsc/sitemaps | /google/gsc/submit-sitemap   (pass siteId to use that store's Google account)
   /google/oauth/start | /google/oauth/finish | /google/connection | /google/disconnect | /google/properties
   /seo/crawl
+  /seo/rankings | /seo/ideas | /seo/competitors | /seo/competitor-keywords   (Google results from DataForSEO, paid per call)
   /payments/refund
   /email/setup | /email/status | /email/test | /email/order | /email/receipt | /email/recovery | /email/campaign
   /import/products | /import/customers | /import/orders   (Shopify CSV rows; idempotent upserts)
@@ -27,6 +28,7 @@ Secrets are function environment variables, never sent to the browser:
   STRIPE_SECRET_KEY, PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV (for refunds),
   RESEND_API_KEY (email), UNSUBSCRIBE_SECRET + CHECKOUT_PUBLIC_URL (campaign unsubscribe links),
   AUTOMATION_MAX_PER_RUN (default 50),
+  DATAFORSEO_LOGIN, DATAFORSEO_PASSWORD (optional: competitor rankings, search volumes, keyword ideas),
   SHOPIFY_ADMIN_TOKEN (optional, read_content + read_online_store_navigation: full blog import and Shopify's redirects)
   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET (private storage for digital download files)
 """
@@ -48,6 +50,7 @@ import google_oauth  # noqa: E402
 import imagecopy  # noqa: E402
 import importer  # noqa: E402
 import shopify_urls  # noqa: E402
+import seo_data  # noqa: E402
 import r2  # noqa: E402
 from errors import HttpError  # noqa: E402
 
@@ -166,6 +169,7 @@ def health(_):
             "stripe": bool(os.environ.get("STRIPE_SECRET_KEY")),
             "paypal": bool(os.environ.get("PAYPAL_CLIENT_ID") and os.environ.get("PAYPAL_CLIENT_SECRET")),
             "email": bool(os.environ.get("RESEND_API_KEY")),
+            "seoData": seo_data.configured(),
         },
         "serviceAccountEmail": email,
     }
@@ -353,6 +357,12 @@ def gsc(b):
     (prop,) = need(b, "property")
     _use_store_google(b)
     return google_apis.gsc_report(prop, int(b.get("days") or 28))
+
+
+def gsc_keywords(b):
+    (prop,) = need(b, "property")
+    _use_store_google(b)
+    return google_apis.gsc_keywords(prop, int(b.get("days") or 90))
 
 
 def gsc_sitemaps(b):
@@ -833,6 +843,7 @@ ROUTES = {
     "/hosting/redeploy": hosting_redeploy,
     "/google/ga4": ga4,
     "/google/gsc": gsc,
+    "/google/gsc/keywords": gsc_keywords,
     "/google/gsc/sitemaps": gsc_sitemaps,
     "/google/gsc/submit-sitemap": gsc_submit,
     "/google/oauth/start": google_oauth_start,
@@ -841,6 +852,10 @@ ROUTES = {
     "/google/disconnect": google_disconnect,
     "/google/properties": google_properties,
     "/seo/crawl": seo_crawl,
+    "/seo/rankings": seo_data.rankings,
+    "/seo/ideas": seo_data.ideas,
+    "/seo/competitors": seo_data.competitors,
+    "/seo/competitor-keywords": seo_data.competitor_keywords,
     "/payments/refund": payments_refund,
     "/email/setup": email_setup,
     "/email/status": email_status,

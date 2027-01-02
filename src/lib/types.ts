@@ -275,12 +275,27 @@ export interface Page extends Base {
  *  No row = the theme's own file under public/themes/<id>/. */
 export interface ThemeDoc extends Base { siteId: string; themeId: string; name: string; data: string }
 
+export type Intent = "transactional" | "commercial" | "informational" | "navigational";
+export interface SerpResult { position: number; domain: string; title?: string | null; url: string }
+/** A search term the store wants to be found for. Rankings are filled in by "Check rankings" (SEO → Competitors). */
+export interface Keyword extends Base {
+  siteId: string;
+  keyword: string;              // lower case
+  path?: string | null;         // the page that should rank for it, e.g. /products/replica-3
+  intent?: Intent | null;
+  position?: number | null;     // the store's place on Google; empty after a check = not in the first 30
+  rankUrl?: string | null;
+  volume?: number | null; difficulty?: number | null; cpc?: number | null;
+  results?: SerpResult[] | null; // the top 10 at the last check
+  checkedAt?: string | null;
+}
+
 export type TableName = "sites" | "products" | "orders" | "customers" | "collections" | "discounts" | "segments" | "templates" | "campaigns" | "checkouts" | "automations"
-  | "redirects" | "articles" | "pages" | "downloads" | "branding" | "theme_designs" | "theme_drafts";
+  | "redirects" | "articles" | "pages" | "downloads" | "branding" | "theme_designs" | "theme_drafts" | "keywords";
 interface TableMap {
   sites: Site; products: Product; orders: Order; customers: Customer; collections: Collection; discounts: Discount;
   segments: Segment; templates: EmailTemplate; campaigns: Campaign; checkouts: Checkout; automations: Automation;
   redirects: Redirect; articles: Article; pages: Page; downloads: Download; branding: Branding;
-  theme_designs: ThemeDoc; theme_drafts: ThemeDoc;
+  theme_designs: ThemeDoc; theme_drafts: ThemeDoc; keywords: Keyword;
 }
 export type RowOf<T extends TableName> = TableMap[T];

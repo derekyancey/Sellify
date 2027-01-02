@@ -7,17 +7,33 @@ import { useAsync } from "../lib/useAsync";
 import { date } from "../lib/format";
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, PageHeader, Select, Table, Td, cx } from "../components/ui";
 import { downloadCsv } from "./Orders";
+import { useSearchParams } from "react-router-dom";
+import PageEditor from "./seo/PageEditor";
+import Keywords from "./seo/Keywords";
+import Competitors from "./seo/Competitors";
+
+const TABS = [["pages", "Pages"], ["keywords", "Keywords"], ["competitors", "Competitors"], ["audit", "Site audit"]] as const;
 
 export default function Seo() {
   const { site } = useSite(); const s = site!;
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find(([t]) => t === params.get("tab"))?.[0] ?? "pages";
+  const go = (t: string) => setParams(t === "pages" ? {} : { tab: t });
   return (
     <>
-      <PageHeader title="SEO" subtitle="Site crawler, PageSpeed Insights and sitemaps — all free" />
-      <div className="space-y-6">
+      <PageHeader title="SEO" subtitle="Edit how every page looks on Google, and see what you and your competitors rank for" />
+      <div role="tablist" className="mb-6 flex gap-1 overflow-x-auto border-b border-zinc-200 text-sm">
+        {TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => go(t)}
+          className={cx("-mb-px whitespace-nowrap border-b-2 px-4 py-2.5", tab === t ? "border-zinc-900 font-medium" : "border-transparent text-zinc-600 hover:text-zinc-900")}>{label}</button>)}
+      </div>
+      {tab === "pages" && <PageEditor key={s.$id} />}
+      {tab === "keywords" && <Keywords key={s.$id} />}
+      {tab === "competitors" && <Competitors key={s.$id} onKeywords={() => go("keywords")} />}
+      {tab === "audit" && <div className="space-y-6">
         <Crawler key={s.$id} domain={s.domain!} />
         <PageSpeed key={s.$id + "ps"} domain={s.domain!} />
         {s.gscProperty && <Sitemaps property={s.gscProperty} domain={s.domain!} siteId={s.$id} />}
-      </div>
+      </div>}
     </>
   );
 }

@@ -11,7 +11,9 @@ import type { Site, ThemeDoc } from "./types";
  * `theme_drafts` while being worked on and in `theme_designs` once published.
  */
 export interface ThemeInfo { id: string; name: string; description?: string; version?: string; logo?: string;
-  productTemplates: { suffix: string; label: string; custom?: boolean }[] }
+  productTemplates: { suffix: string; label: string; custom?: boolean }[];
+  /** Handles of collections the theme builds itself, from tags. */
+  collections: string[] }
 
 /** Installed themes (folders under public/themes). */
 export const THEME_IDS = ["moonbear"];
@@ -39,7 +41,8 @@ const parsed = (rows: ThemeDoc[]): Design => Object.fromEntries(rows.flatMap(r =
 export async function loadTheme(id: string, siteId?: string): Promise<ThemeInfo> {
   const own = siteId ? parsed(await docs("theme_designs", siteId, id).catch(e => { if (notCreated(e)) return []; throw e; })).theme : null;
   const t = own ?? await themeFile(id, "theme.json");
-  return { id, name: t.name, description: t.description, version: t.version, logo: t.logo, productTemplates: t.productTemplates ?? [{ suffix: "", label: "Default product" }] };
+  return { id, name: t.name, description: t.description, version: t.version, logo: t.logo, productTemplates: t.productTemplates ?? [{ suffix: "", label: "Default product" }],
+    collections: Object.keys(t.collections ?? {}) };
 }
 
 /** URL of a theme page rendered with a store's products, e.g. page "/" or "/products/<handle>". */

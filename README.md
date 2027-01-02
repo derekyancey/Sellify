@@ -11,7 +11,8 @@ A Shopify-style admin for **all of your websites** in one place. Switch between 
 | **Marketing** | Campaigns (send to a segment), Email designer (drag-and-drop), Automations (cart reminder, welcome, win-back) | [GrapesJS](https://github.com/GrapesJS/grapesjs) (BSD), Resend, Appwrite scheduled function |
 | **Discounts** | Percent/fixed codes with minimums, limits, dates, applied at checkout | Stripe coupons, PayPal |
 | **Content** | Files (images for products and emails), Blog posts, Pages, URL redirects (all on Shopify's paths) | Appwrite Storage, Appwrite |
-| **Analytics / SEO** | GA4, Search Console, crawler, PageSpeed, sitemaps | Google, Python crawler |
+| **Analytics** | GA4, Search Console | Google |
+| **SEO** | Pages (preview, rename, hide or edit every page, with checks), Keywords (which page ranks for what, suggestions by intent), Competitors (who ranks for your keywords), Site audit (crawler, PageSpeed, sitemaps) | Search Console, Python crawler; competitors use [DataForSEO](https://dataforseo.com) (optional, pay per look-up) |
 | **Finance** | Per-store sales, refunds, discounts, net and payment-method split, monthly chart, CSV for your accountant; Stripe/PayPal balances, fees and payouts | Yancey orders, Stripe + PayPal reporting APIs (read-only) |
 | **Sales channels** | Online store (embed snippet), Google & YouTube and TikTok (product feed) | yancey.js, Merchant Center free listings |
 | **Infrastructure** | Domain & DNS, Deploys | Cloudflare, Appwrite Sites |
@@ -112,6 +113,7 @@ Set these function environment variables:
 | `CLOUDFLARE_ACCOUNT_ID` | Only needed for "Add to Cloudflare"; shown on your Cloudflare dashboard sidebar |
 | `APPWRITE_SITES_CNAME_TARGET` | The CNAME value Appwrite shows under *Sites → (site) → Domains → Add domain* |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | See below: lets each store connect its own Google account |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Optional, for SEO → Competitors, search volumes and related searches: the API login and password from [app.dataforseo.com](https://app.dataforseo.com). Paid per look-up; nothing runs on a schedule. Saved keywords need the `keywords` table, so re-run `setup.py` on older installs |
 
 **Google (free): each store connects its own Google account.** Set this up once:
 1. In [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Google Search Console API**, **Google Analytics Data API** and **Google Analytics Admin API**.

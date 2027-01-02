@@ -21,6 +21,12 @@
   var state = { theme: null, cfg: null, products: null, cache: {} };
   // Inside the dashboard's theme editor (same origin, framed) the design arrives by message; see editor.js.
   var editing = params.has("editor") && window.parent !== window;
+  // The dashboard's SEO page editor shows unsaved changes: it frames this page (same origin) and leaves the row in window.__pageDraft.
+  // On a store's own domain the parent is never readable, so nothing outside the dashboard can use this.
+  function draftFor(path, kind) {
+    if (!preview || !params.has("draft") || window.parent === window) return null;
+    try { var d = window.parent.__pageDraft; return d && d.path === path && d.kind === kind ? JSON.parse(JSON.stringify(d.row)) : null; } catch (e) { return null; }
+  }
   var paths = null;   // editor only: block object -> its path inside the section
   var mark = function (n) { var p = paths && paths.get(n); return p ? ' data-e="' + attr(p) + '" data-k="item"' : ""; };
   var BLANK = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#8d9390" opacity=".35"/><g fill="none" stroke="#fff" stroke-width="2"><rect x="62" y="28" width="36" height="28" rx="3"/><path d="m64 52 10-10 8 8 5-5 9 9"/></g></svg>');
@@ -630,6 +636,9 @@
     var m = path.match(/^\/(?:collections\/[^/]+\/)?products\/([^/?#]+)/), c = path.match(/^\/collections\/([^/?#]+)/);
     if (m) return { type: "product", handle: decodeURIComponent(m[1]) };
     if (c) return { type: "collection", handle: decodeURIComponent(c[1]) };
+    var g = path.match(/^\/pages\/([^/?#]+)/), b = path.match(/^\/blogs\/([^/?#]+)(?:\/([^/?#]+))?$/);
+    if (g) return { type: "page", handle: decodeURIComponent(g[1]) };
+    if (b) return { type: b[2] ? "article" : "blog", blog: decodeURIComponent(b[1]), handle: b[2] && decodeURIComponent(b[2]) };
     if (path === "/" || path === "/cart") return { type: path === "/" ? "home" : "cart" };
     return { type: "other" };
   }
@@ -886,7 +895,7 @@
     var r = shopifyRoute(path);
     var page = function (html, t) { tpl = { sections: [] }; ctx.html = html; title = t + " – " + theme.name; };
     if (r.type === "product") {
-      ctx.product = await productByHandle(r.handle) || (editing ? SAMPLE : null);
+      ctx.product = draftFor(path, "product") || await productByHandle(r.handle) || (editing ? SAMPLE : null);
       if (!ctx.product) await notFound(path, ctx);
       else {
         var suffix = params.get("template") || ctx.product.templateSuffix;
@@ -896,12 +905,14 @@
       }
     } else if (r.type === "collection") {
       ctx.collection = await collectionProducts(r.handle);
-      if (!ctx.collection.products.length && r.handle !== "all" && await followRedirect(path)) return;
+      var dc = draftFor(path, "collection");
+      if (dc) ctx.collection = Object.assign({}, ctx.collection, { title: dc.title, description: dc.description, seoTitle: dc.seoTitle });
+      if (!dc && !ctx.collection.products.length && r.handle !== "all" && await followRedirect(path)) return;
       tpl = { sections: [{ id: "collection", type: "collection", scheme: theme.collectionScheme || "scheme-2" }] };
       title = (ctx.collection.seoTitle || ctx.collection.title) + " – " + theme.name;
       desc = ctx.collection.seoDescription;
     } else if (r.type === "page" || r.type === "policy") {
-      var pg = hasStore() ? await Yancey.page(r.handle).catch(function () { return null; }) : null;
+      var pg = draftFor(path, "page") || (hasStore() ? await Yancey.page(r.handle).catch(function () { return null; }) : null);
       if (pg) {
         // A landing page (its content starts with class="landing") has its own headline and uses the full width.
         page(/^\s*<div class="landing\b/.test(pg.bodyHtml || "") ? lighten(pg.bodyHtml) : article(pg.title, pg.bodyHtml), pg.seoTitle || pg.title);
@@ -914,7 +925,7 @@
       if (b && b.articles.length) page(blogList(b, r.tag), b.title);
       else await notFound(path, ctx);
     } else if (r.type === "article") {
-      var a = hasStore() ? await Yancey.article(r.blog, r.handle).catch(function () { return null; }) : null;
+      var a = draftFor(path, "article") || (hasStore() ? await Yancey.article(r.blog, r.handle).catch(function () { return null; }) : null);
       if (a) { page(article(a.title, a.bodyHtml, a), a.seoTitle || a.title); desc = a.seoDescription; }
       else await notFound(path, ctx);
     } else if (r.type === "search") {

@@ -197,6 +197,13 @@ SCHEMA = {
                     B("published", default=True), S("seoTitle", 255), S("seoDescription", 1024), S("externalId", 64), S("source", 32)],
         "indexes": [("by_site", TablesDBIndexType.KEY, ["siteId"]), ("by_handle", TablesDBIndexType.KEY, ["siteId", "handle"])],
     },
+    # Search terms a store wants to be found for, the page meant to rank for each, and the last look at Google's results.
+    "keywords": {
+        "public_read": False,
+        "columns": [S("siteId", 36, True), S("keyword", 255, True), S("path", 512), S("intent", 16), I("position", min=1), S("rankUrl", 2048),
+                    I("volume", min=0), I("difficulty", min=0), F("cpc", min=0), LT("results"), D("checkedAt")],
+        "indexes": [("by_keyword", TablesDBIndexType.UNIQUE, ["siteId", "keyword"])],
+    },
     # OAuth tokens for each store's connected accounts. No client permissions at all: only the
     # site-ops function's server key can read it, so tokens never reach a browser.
     "connections": {
